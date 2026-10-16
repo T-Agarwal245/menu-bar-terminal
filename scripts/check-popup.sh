@@ -4,10 +4,12 @@ project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 export CLANG_MODULE_CACHE_PATH="$project_dir/.build/module-cache"
 swift_options=(--disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local)
-swift build "${swift_options[@]}" --product PopupChecks
-binary_dir="$(swift build "${swift_options[@]}" --show-bin-path)"
+swift build --build-system native "${swift_options[@]}" --product PopupChecks
+binary_dir="$(swift build --build-system native "${swift_options[@]}" --show-bin-path)"
 bundle="$project_dir/build/PopupChecks.app"
 mkdir -p "$bundle/Contents/MacOS"
+mkdir -p "$bundle/Contents/Resources"
+cp -Rf "$binary_dir/SwiftTerm_SwiftTerm.bundle" "$bundle/Contents/Resources/"
 cp "$binary_dir/PopupChecks" "$bundle/Contents/MacOS/PopupChecks"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -27,7 +29,7 @@ stderr_file="$(mktemp -t menu-bar-popup-stderr)"
 : > "$stdout_file"
 : > "$stderr_file"
 # Launch as a real accessory bundle, not as a foreground command-line process.
-open -n -W --stdout "$stdout_file" --stderr "$stderr_file" "$bundle"
+open -n -W --stdout "$stdout_file" --stderr "$stderr_file" "$bundle" --args "$@"
 cp "$stdout_file" "$project_dir/.build/popup-checks.stdout"
 cp "$stderr_file" "$project_dir/.build/popup-checks.stderr"
 cat "$stdout_file"

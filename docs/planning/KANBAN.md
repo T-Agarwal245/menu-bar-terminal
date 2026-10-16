@@ -1,15 +1,15 @@
 # Menu Bar Terminal — Kanban
 
-The original single change has been replaced by 12 ordered increments. The popup foundation is **Archived**; later increments remain **Backlog**. Planning completion does not mean implementation completion.
+The original single change has been replaced by 12 ordered increments. The popup foundation and interactive terminal are **Archived**; later increments remain **Backlog**. Planning completion does not mean implementation completion.
 
 [Roadmap, dependencies, and original-scope coverage](docs/planning/README.md) · [Original plan reference](docs/planning/original-build-menu-bar-terminal/proposal.md)
 
-**01 — create-menu-bar-popup** is archived. The next planned change is **02 — embed-interactive-terminal**. Implement, verify, and archive each prerequisite before beginning its successor. Each linked task checklist is the source of implementation progress.
+**01 — create-menu-bar-popup** and **02 — embed-interactive-terminal** are archived. The next planned change is **03 — track-shell-jobs-and-ownership**. Implement, verify, and archive each prerequisite before beginning its successor. Each linked task checklist is the source of implementation progress.
 
 | Order | Change / task checklist | Depends on | Backlog tasks | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [create-menu-bar-popup](openspec/changes/archive/2026-10-16-create-menu-bar-popup/tasks.md) | None | 0 | Archived |
-| 02 | [embed-interactive-terminal](openspec/changes/embed-interactive-terminal/tasks.md) | create-menu-bar-popup | 5 | Backlog |
+| 02 | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/tasks.md) | create-menu-bar-popup | 0 | Archived |
 | 03 | [track-shell-jobs-and-ownership](openspec/changes/track-shell-jobs-and-ownership/tasks.md) | embed-interactive-terminal | 5 | Backlog |
 | 04 | [prove-transcript-continuation](openspec/changes/prove-transcript-continuation/tasks.md) | track-shell-jobs-and-ownership | 5 | Backlog |
 | 05 | [persist-session-transcripts](openspec/changes/persist-session-transcripts/tasks.md) | prove-transcript-continuation | 6 | Backlog |
@@ -28,4 +28,4 @@ The original single change has been replaced by 12 ordered increments. The popup
 - **Review / verification:** implementation exists; acceptance checks remain.
 - **Done:** implementation and specified verification pass; archive before dependent work begins.
 
-Keep this manual board and the per-change checklists in sync. The popup foundation is complete. No later increment has been implemented.
+Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Later increments have not been implemented.

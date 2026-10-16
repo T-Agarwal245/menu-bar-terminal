@@ -26,6 +26,10 @@ Retain sessions conservatively on dismissal at this stage; automatic archive/dis
 
 Escape is terminal input and never dismisses the popup. During shortcut recording it only cancels recording. Remove the popup Close button, Escape-to-close handling, and corresponding help text. The icon opens the popup; clicking it while already open does not dismiss it. Only an outside click or the configured shortcut dismisses the popup. Focus the terminal on opening and after shortcut recording. When exit actually ends the app-owned session shell, drain remaining PTY output, reap the shell, and immediately create a fresh session with new session identity in the same popup without changing visibility. Do not restart for exit from a nested shell or an exit rejected by zsh while the session shell remains alive. App shutdown must not trigger replacement. Durable exit-triggered archival is added in persist-session-transcripts.
 
+### 5. Route standard clipboard actions through the responder chain
+
+Install a native Edit menu with Copy, Paste, and Select All actions targeting the focused responder. Command–V and Edit > Paste must invoke SwiftTerm’s paste action rather than sending a literal key to zsh. Preserve SwiftTerm’s Unicode, multiline text, and bracketed-paste behavior. Verify the actual menu key-equivalent path against a foreground program, including after hiding/reopening and after shell replacement; calling the paste method directly is insufficient regression coverage.
+
 ## Risks / Trade-offs
 
 - [Terminal library compatibility] -> Pin the exact dependency and record toolchain compatibility.

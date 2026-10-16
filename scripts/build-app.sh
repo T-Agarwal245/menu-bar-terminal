@@ -8,10 +8,12 @@ if [[ "$configuration" != release && "$configuration" != debug ]]; then
     exit 2
 fi
 export CLANG_MODULE_CACHE_PATH="$project_dir/.build/module-cache"
-swift build --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" --product MenuBarTerminal
-binary_dir="$(swift build --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" --show-bin-path)"
+swift build --build-system native --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" --product MenuBarTerminal
+binary_dir="$(swift build --build-system native --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" --show-bin-path)"
 bundle="$project_dir/build/Menu Bar Terminal.app"
 mkdir -p "$bundle/Contents/MacOS"
+mkdir -p "$bundle/Contents/Resources"
+cp -Rf "$binary_dir/SwiftTerm_SwiftTerm.bundle" "$bundle/Contents/Resources/"
 cp "$binary_dir/MenuBarTerminal" "$bundle/Contents/MacOS/MenuBarTerminal"
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
 /usr/bin/codesign --force --sign - "$bundle"

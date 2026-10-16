@@ -5,6 +5,7 @@ import TerminalCore
 @MainActor public final class AppController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     public let popover = NSPopover()
     public let content = PopupViewController()
+    public let terminal = TerminalAdapter()
     public private(set) var statusItem: NSStatusItem?
     public let shortcuts: ShortcutCoordinator
     private let registrar: HotKeyRegistrar
@@ -28,6 +29,7 @@ import TerminalCore
         didStart = true
         lifecycleLog.notice("Starting menu bar interface")
         NSApp.setActivationPolicy(.accessory)
+        installMainMenu()
         NotificationCenter.default.addObserver(self, selector: #selector(applicationActivated),
             name: NSApplication.didBecomeActiveNotification, object: NSApp)
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -35,15 +37,15 @@ import TerminalCore
         item.button?.image = NSImage(systemSymbolName: "terminal", accessibilityDescription: "Menu Bar Terminal")
         item.button?.image?.isTemplate = true
         item.button?.target = self
-        item.button?.action = #selector(togglePopup)
+        item.button?.action = #selector(openFromIcon)
         item.button?.toolTip = "Menu Bar Terminal"
         item.button?.setAccessibilityLabel("Menu Bar Terminal")
-        popover.behavior = .transient
+        popover.behavior = .applicationDefined
         popover.animates = false
-        popover.contentSize = NSSize(width: 400, height: 380)
+        popover.contentSize = NSSize(width: 760, height: 500)
         popover.contentViewController = content
         popover.delegate = self
-        content.onClose = { [weak self] in self?.closePopup(restoringFocus: true) }
+        content.terminal = terminal
         content.onQuit = { NSApp.terminate(nil) }
         content.onShortcut = { [weak self] shortcut in self?.changeShortcut(shortcut) }
         registrar.onPress = { [weak self] in self?.togglePopup() }
@@ -54,6 +56,28 @@ import TerminalCore
             // The icon always stays usable when the saved shortcut is occupied.
             content.showShortcut(shortcuts.current, error: error.localizedDescription)
         }
+    }
+
+    @objc public func openFromIcon() { showPopup() }
+
+    private func installMainMenu() {
+        let menu = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Menu Bar Terminal")
+        appMenu.addItem(withTitle: "Quit Menu Bar Terminal", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        menu.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        // Nil targets let AppKit route these shortcuts to the focused responder,
+        // including SwiftTerm's paste action and its bracketed-paste support.
+        for (title, action, key) in [("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
+        editItem.submenu = edit
+        menu.addItem(editItem)
+        NSApp.mainMenu = menu
     }
 
     @objc public func togglePopup() {
@@ -119,7 +143,9 @@ import TerminalCore
         // while it has no presented window. Show the popup before requesting focus.
         content.view.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        content.attachTerminal()
         content.focusInitialControl()
+        installDismissalMonitors()
         return true
     }
 
@@ -136,6 +162,8 @@ import TerminalCore
     }
 
     public func popoverDidClose(_ notification: Notification) {
+        removeDismissalMonitors()
+        content.detachTerminal()
         content.stopRecording()
         if restoreFocusOnClose { previousApp?.activate(options: []) }
         previousApp = nil
@@ -152,9 +180,37 @@ import TerminalCore
         content.focusInitialControl()
     }
 
+    private var outsideMonitor: Any?
+    private var localMonitor: Any?
+
+    private func installDismissalMonitors() {
+        removeDismissalMonitors()
+        outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closePopup(restoringFocus: false) }
+        }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if event.window !== self.content.view.window && event.window !== self.statusItem?.button?.window {
+                    self.closePopup(restoringFocus: false)
+                }
+            }
+            return event
+        }
+    }
+
+    private func removeDismissalMonitors() {
+        if let outsideMonitor { NSEvent.removeMonitor(outsideMonitor) }
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        outsideMonitor = nil
+        localMonitor = nil
+    }
+
     public func applicationWillTerminate(_ notification: Notification) { stop() }
 
     public func stop() {
+        terminal.stop()
+        removeDismissalMonitors()
         shortcuts.stop()
         cancelPresentation()
         NotificationCenter.default.removeObserver(self)

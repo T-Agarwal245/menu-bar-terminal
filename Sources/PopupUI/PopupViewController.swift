@@ -48,29 +48,17 @@ import TerminalCore
 
 @MainActor public final class PopupViewController: NSViewController {
     public var onShortcut: ((Shortcut) -> Void)?
-    public var onClose: (() -> Void)?
     public var onQuit: (() -> Void)?
     private let recorder = ShortcutRecorder(title: "", target: nil, action: nil)
     private let message = NSTextField(wrappingLabelWithString: "")
     private let shortcutLabel = NSTextField(labelWithString: "")
-    private let closeButton = NSButton(title: "Close", target: nil, action: nil)
+    public var terminal: TerminalAdapter?
+    private let terminalContainer = NSView()
     public private(set) var visibleError: String?
 
     public override func loadView() {
-        view = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 380))
+        view = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 500))
         view.setAccessibilityLabel("Menu Bar Terminal popup")
-        let icon = NSImageView(image: NSImage(systemSymbolName: "terminal", accessibilityDescription: "Terminal")!)
-        icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 32, weight: .regular)
-        icon.contentTintColor = .secondaryLabelColor
-        icon.heightAnchor.constraint(equalToConstant: 42).isActive = true
-        let title = NSTextField(labelWithString: "Menu Bar Terminal")
-        title.font = .systemFont(ofSize: 19, weight: .semibold)
-        let subtitle = NSTextField(labelWithString: "Your terminal, a click away.")
-        subtitle.textColor = .secondaryLabelColor
-        let placeholder = NSTextField(wrappingLabelWithString: "Terminal coming next.\nThis first build sets up the menu bar popup.")
-        placeholder.alignment = .center
-        placeholder.textColor = .secondaryLabelColor
-        placeholder.font = .systemFont(ofSize: 13)
         shortcutLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
         shortcutLabel.setAccessibilityLabel("Current popup shortcut")
         recorder.bezelStyle = .rounded
@@ -88,16 +76,12 @@ import TerminalCore
         message.alignment = .center
         message.textColor = .secondaryLabelColor
         message.heightAnchor.constraint(equalToConstant: 48).isActive = true
-        closeButton.bezelStyle = .rounded
-        closeButton.target = self
-        closeButton.action = #selector(closePopup)
-        closeButton.setAccessibilityLabel("Close popup")
         let quitButton = NSButton(title: "Quit", target: self, action: #selector(quitApp))
         quitButton.bezelStyle = .rounded
         quitButton.setAccessibilityLabel("Quit Menu Bar Terminal")
-        let footer = NSStackView(views: [closeButton, quitButton])
+        let footer = NSStackView(views: [quitButton])
         footer.spacing = 12
-        let stack = NSStackView(views: [icon, title, subtitle, placeholder, shortcutRow, message, footer])
+        let stack = NSStackView(views: [terminalContainer, shortcutRow, message, footer])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 12
@@ -107,33 +91,42 @@ import TerminalCore
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
             stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
             stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 24),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -16),
             message.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            placeholder.widthAnchor.constraint(equalTo: stack.widthAnchor)
+            terminalContainer.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            terminalContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 280)
         ])
-        closeButton.nextKeyView = recorder
         recorder.nextKeyView = quitButton
-        quitButton.nextKeyView = closeButton
+
     }
 
     public func showShortcut(_ shortcut: Shortcut, error: String? = nil) {
         _ = view
         visibleError = error
         shortcutLabel.stringValue = shortcut.display
-        message.stringValue = error ?? "Use the icon or shortcut to toggle. Escape closes."
+        message.stringValue = error ?? "Click outside or use the shortcut to hide. Escape goes to the terminal."
         message.textColor = error == nil ? .secondaryLabelColor : .systemRed
         message.setAccessibilityLabel(error == nil ? "Popup keyboard help" : "Shortcut registration error")
     }
 
     public func focusInitialControl() {
-        view.window?.makeFirstResponder(closeButton)
+        terminal?.focus()
     }
+
+    public func attachTerminal() {
+        _ = view
+        view.layoutSubtreeIfNeeded()
+        terminal?.attach(to: terminalContainer)
+        terminal?.start()
+    }
+
+    public func detachTerminal() { terminal?.detach() }
 
     public func stopRecording() { recorder.endRecording() }
     @objc private func recordShortcut() { recorder.beginRecording() }
-    @objc private func closePopup() { onClose?() }
     @objc private func quitApp() { onQuit?() }
     public override func cancelOperation(_ sender: Any?) {
-        if recorder.isRecording { recorder.endRecording() } else { onClose?() }
+        if recorder.isRecording { recorder.endRecording(); focusInitialControl() }
+        else { terminal?.send("\u{1b}") }
     }
 }

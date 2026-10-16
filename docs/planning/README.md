@@ -1,10 +1,10 @@
 # Menu bar terminal implementation roadmap
 
-The former `build-menu-bar-terminal` change has been superseded by the ordered changes below. The popup foundation is implemented, verified, and archived; all later increments remain planned. Its original proposal, design, specs, metadata, and tasks are preserved unchanged in [the reference folder](original-build-menu-bar-terminal/proposal.md). This reference is not an active OpenSpec change and has not been archived or merged into main specs.
+The former `build-menu-bar-terminal` change has been superseded by the ordered changes below. The popup foundation and interactive terminal are implemented, verified, and archived; later increments remain planned. Its original proposal, design, specs, metadata, and tasks are preserved unchanged in [the reference folder](original-build-menu-bar-terminal/proposal.md). This reference is not an active OpenSpec change and has not been archived or merged into main specs.
 
 ## How to use the series
 
-`create-menu-bar-popup` is complete and archived. Continue one change at a time, beginning with `embed-interactive-terminal`. Verify and archive each prerequisite before starting its successor. All planning artifacts exist, but artifact readiness is not dependency readiness: OpenSpec does not enforce these cross-change dependencies. Each successor assumes the previous increments have landed; reconcile its delta with the resulting main specs and actual implementation before applying. Later changes may be revised after the adapter/process feasibility results. Strict validation currently reports an informational archive-target note for the draft change because its MODIFIED requirements target a capability that earlier increments have not created yet. The sequence has been checked to ensure those targets exist by that point; do not archive it ahead of its prerequisites.
+`create-menu-bar-popup` and `embed-interactive-terminal` are complete and archived. Continue one change at a time, beginning with `track-shell-jobs-and-ownership`. Verify and archive each prerequisite before starting its successor. All planning artifacts exist, but artifact readiness is not dependency readiness: OpenSpec does not enforce these cross-change dependencies. Each successor assumes the previous increments have landed; reconcile its delta with the resulting main specs and actual implementation before applying. Later changes may be revised after the adapter/process feasibility results. Strict validation currently reports an informational archive-target note for the draft change because its MODIFIED requirements target a capability that earlier increments have not created yet. The sequence has been checked to ensure those targets exist by that point; do not archive it ahead of its prerequisites.
 
 Early increments intentionally expose less behavior: the first popup is a placeholder, the first terminal retains its shell when hidden, draft switching remains blocked until draft capture, and recovery appears only after retention. These are intermediate development milestones, not the full product contract. Resource and correctness checks belong in each increment; the final change verifies combined behavior.
 
@@ -13,7 +13,7 @@ Early increments intentionally expose less behavior: the first popup is a placeh
 | Order | Change | Completion demonstration | Depends on | Tasks |
 | --- | --- | --- | --- | --- |
 | 01 | [create-menu-bar-popup](../../openspec/changes/archive/2026-10-16-create-menu-bar-popup/proposal.md) | A locally built accessory app opens an anchored placeholder popup from its icon or configurable shortcut, accepts focus, and dismisses on outside click. | None | 5 |
-| 02 | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) | The popup runs interactive zsh, survives hiding, drains noisy output, and shuts down its directly owned session on quit. | create-menu-bar-popup | 5 |
+| 02 | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/proposal.md) | The popup runs interactive zsh, survives hiding, drains noisy output, and shuts down its directly owned session on quit. | create-menu-bar-popup | 6 |
 | 03 | [track-shell-jobs-and-ownership](../../openspec/changes/track-shell-jobs-and-ownership/proposal.md) | Commands, exit results, directories, and uncertain job state are observable, and quit stops verified owned descendants without touching unrelated terminals. | embed-interactive-terminal | 5 |
 | 04 | [prove-transcript-continuation](../../openspec/changes/prove-transcript-continuation/proposal.md) | A reproducible adapter harness shows styled historical chunks and a fresh interactive prompt in one scrollable surface, including large-history selection and safe controls. | track-shell-jobs-and-ownership | 5 |
 | 05 | [persist-session-transcripts](../../openspec/changes/persist-session-transcripts/proposal.md) | Commands, output, directory, result, and recovery metadata survive restart; failed archival retains the live session. | prove-transcript-continuation | 6 |
@@ -37,12 +37,12 @@ Every original requirement is retained verbatim in exactly one successor delta. 
 | `archive-retention` | Recoverable individual deletion | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
 | `archive-retention` | Recently deleted section | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
 | `archive-retention` | Bulk archive deletion | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
-| `menu-bar-interface` | Menu bar popup access | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) |
+| `menu-bar-interface` | Menu bar popup access | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/proposal.md) |
 | `menu-bar-interface` | Terminal layout and session controls | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
 | `menu-bar-interface` | Recent archive and in-place history navigation | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) |
 | `menu-bar-interface` | Status and unread completion | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
 | `menu-bar-interface` | Expanded archive details | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
-| `resource-management` | No per-archive running work | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) |
+| `resource-management` | No per-archive running work | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/proposal.md) |
 | `resource-management` | Bounded output handling | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
 | `resource-management` | Consolidated deadlines and event-driven activity | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
 | `resource-management` | Measured idle efficiency | [verify-and-package-menu-bar-terminal](../../openspec/changes/verify-and-package-menu-bar-terminal/proposal.md) |
@@ -50,7 +50,7 @@ Every original requirement is retained verbatim in exactly one successor delta. 
 | `session-history` | Fresh-shell continuation | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) |
 | `session-history` | Last-command titles | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) |
 | `session-history` | Search and output access | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
-| `terminal-session-lifecycle` | User zsh configuration | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) |
+| `terminal-session-lifecycle` | User zsh configuration | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/proposal.md) |
 | `terminal-session-lifecycle` | Idle dismissal | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
 | `terminal-session-lifecycle` | Hidden command lifetime | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
 | `terminal-session-lifecycle` | Keep idle | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
