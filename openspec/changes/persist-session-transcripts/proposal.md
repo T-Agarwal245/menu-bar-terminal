@@ -8,9 +8,11 @@ Working sessions currently have no durable record. Add bounded, failure-aware st
 - Explicit session-shell exit immediately archives the ended session before starting a fresh session, independent of visibility or retention flags; failed saves preserve ended output for retry.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
+- Extend New session with durable save-before-replacement, including confirmation for active work and retryable storage failures.
+
 ## Dependencies and completion
 
-Sequence: **05 of 12**. Implement and archive prerequisites first: `prove-transcript-continuation`
+Sequence: **06 of 13**. Implement and archive prerequisites first: `prove-transcript-continuation`
 
 Completion demonstration: Commands, output, directory, result, and recovery metadata survive restart; failed archival retains the live session.
 
@@ -23,6 +25,8 @@ See [the series roadmap](../../../docs/planning/README.md) for ordering and orig
 None.
 
 ### Modified Capabilities
+
+- `terminal-session-lifecycle`: Save output before New session replacement and retain retryable recovery on archival failure.
 
 - `resource-management`: Extend the capability supplied by earlier changes with the requirements in this delta.
 - `session-history`: Extend the capability supplied by earlier changes with the requirements in this delta.

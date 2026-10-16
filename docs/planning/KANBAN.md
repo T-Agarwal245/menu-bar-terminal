@@ -1,25 +1,26 @@
 # Menu Bar Terminal — Kanban
 
-The original single change has been replaced by 12 ordered increments. The popup foundation and interactive terminal are **Archived**; later increments remain **Backlog**. Planning completion does not mean implementation completion.
+The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; later increments remain **Backlog**. Planning completion does not mean implementation completion.
 
 [Roadmap, dependencies, and original-scope coverage](docs/planning/README.md) · [Original plan reference](docs/planning/original-build-menu-bar-terminal/proposal.md)
 
-**01 — create-menu-bar-popup** and **02 — embed-interactive-terminal** are archived. The next planned change is **03 — track-shell-jobs-and-ownership**. Implement, verify, and archive each prerequisite before beginning its successor. Each linked task checklist is the source of implementation progress.
+**01 — create-menu-bar-popup** and **02 — embed-interactive-terminal** are archived. **03 — track-shell-jobs-and-ownership** is also archived. The next implementation is **04 — add-new-session-action**. Implement, verify, and archive each prerequisite before beginning its successor. Each linked task checklist is the source of implementation progress.
 
 | Order | Change / task checklist | Depends on | Backlog tasks | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [create-menu-bar-popup](openspec/changes/archive/2026-10-16-create-menu-bar-popup/tasks.md) | None | 0 | Archived |
 | 02 | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/tasks.md) | create-menu-bar-popup | 0 | Archived |
-| 03 | [track-shell-jobs-and-ownership](openspec/changes/track-shell-jobs-and-ownership/tasks.md) | embed-interactive-terminal | 5 | Backlog |
-| 04 | [prove-transcript-continuation](openspec/changes/prove-transcript-continuation/tasks.md) | track-shell-jobs-and-ownership | 5 | Backlog |
-| 05 | [persist-session-transcripts](openspec/changes/persist-session-transcripts/tasks.md) | prove-transcript-continuation | 6 | Backlog |
-| 06 | [add-history-and-session-reopening](openspec/changes/add-history-and-session-reopening/tasks.md) | persist-session-transcripts | 5 | Backlog |
-| 07 | [automate-idle-session-lifecycle](openspec/changes/automate-idle-session-lifecycle/tasks.md) | add-history-and-session-reopening | 5 | Backlog |
-| 08 | [preserve-drafts-and-grace-period](openspec/changes/preserve-drafts-and-grace-period/tasks.md) | automate-idle-session-lifecycle | 5 | Backlog |
-| 09 | [add-stars-and-archive-expiry](openspec/changes/add-stars-and-archive-expiry/tasks.md) | preserve-drafts-and-grace-period | 6 | Backlog |
-| 10 | [add-archive-deletion-recovery](openspec/changes/add-archive-deletion-recovery/tasks.md) | add-stars-and-archive-expiry | 5 | Backlog |
-| 11 | [add-history-search-and-export](openspec/changes/add-history-search-and-export/tasks.md) | add-archive-deletion-recovery | 5 | Backlog |
-| 12 | [verify-and-package-menu-bar-terminal](openspec/changes/verify-and-package-menu-bar-terminal/tasks.md) | add-history-search-and-export | 5 | Backlog |
+| 03 | [track-shell-jobs-and-ownership](openspec/changes/archive/2026-10-16-track-shell-jobs-and-ownership/tasks.md) | embed-interactive-terminal | 0 | Archived |
+| 04 | [add-new-session-action](../../openspec/changes/add-new-session-action/tasks.md) | track-shell-jobs-and-ownership | 5 | Backlog |
+| 05 | [prove-transcript-continuation](openspec/changes/prove-transcript-continuation/tasks.md) | add-new-session-action | 5 | Backlog |
+| 06 | [persist-session-transcripts](openspec/changes/persist-session-transcripts/tasks.md) | prove-transcript-continuation | 7 | Backlog |
+| 07 | [add-history-and-session-reopening](openspec/changes/add-history-and-session-reopening/tasks.md) | persist-session-transcripts | 5 | Backlog |
+| 08 | [automate-idle-session-lifecycle](openspec/changes/automate-idle-session-lifecycle/tasks.md) | add-history-and-session-reopening | 5 | Backlog |
+| 09 | [preserve-drafts-and-grace-period](openspec/changes/preserve-drafts-and-grace-period/tasks.md) | automate-idle-session-lifecycle | 5 | Backlog |
+| 10 | [add-stars-and-archive-expiry](openspec/changes/add-stars-and-archive-expiry/tasks.md) | preserve-drafts-and-grace-period | 6 | Backlog |
+| 11 | [add-archive-deletion-recovery](openspec/changes/add-archive-deletion-recovery/tasks.md) | add-stars-and-archive-expiry | 5 | Backlog |
+| 12 | [add-history-search-and-export](openspec/changes/add-history-search-and-export/tasks.md) | add-archive-deletion-recovery | 5 | Backlog |
+| 13 | [verify-and-package-menu-bar-terminal](openspec/changes/verify-and-package-menu-bar-terminal/tasks.md) | add-history-search-and-export | 5 | Backlog |
 
 ## Status guide
 
@@ -28,4 +29,4 @@ The original single change has been replaced by 12 ordered increments. The popup
 - **Review / verification:** implementation exists; acceptance checks remain.
 - **Done:** implementation and specified verification pass; archive before dependent work begins.
 
-Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Later increments have not been implemented.
+Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Later increments have not been implemented.

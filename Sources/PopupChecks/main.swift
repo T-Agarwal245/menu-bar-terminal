@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import CoreGraphics
 import PopupUI
 import TerminalCore
 
@@ -93,7 +94,9 @@ import TerminalCore
     controller.closePopup(restoringFocus: true)
     try await Task.sleep(for: .milliseconds(250))
     check(NSWorkspace.shared.frontmostApplication?.processIdentifier == previousPID, "Explicit close restores the previous app's focus")
+    try await checkQuitCancellation(controller)
     try await checkTerminal(controller)
+    try await checkQuitApproval(defaults)
     controller.stop()
     defaults.synchronize()
     let reader = Process()
@@ -171,6 +174,119 @@ import TerminalCore
     try await awaitCondition("Paste fixture completes") { terminal.displayText.contains("PASTE_DONE_\(token)") }
     check(controller.popover.isShown && controller.content.view.window?.firstResponder === terminal.terminalView,
           "Pasting preserves popup visibility and terminal focus")
+}
+
+@MainActor final class QuitAlertProbe {
+    var visible = false
+    var timer: Timer?
+    let deadline = Date().addingTimeInterval(3)
+}
+
+@MainActor func checkQuitCancellation(_ controller: AppController) async throws {
+    controller.showPopup()
+    controller.terminal.send("\n")
+    try await awaitCondition("Integrated shell reaches idle") { controller.terminal.session.activity == .idle }
+    let session = controller.terminal.session
+    let identity = session.identity
+    controller.terminal.send("read quit_check_answer\n")
+    try await awaitCondition("Input-waiting work is classified running") { session.currentCommand == "read quit_check_answer" }
+    controller.closePopup(restoringFocus: false)
+    check(session.pid > 0 && session.activity == .running, "Hiding input-waiting work preserves the session")
+    var confirmations = 0
+    controller.confirmQuit = {
+        confirmations += 1
+        check(controller.applicationShouldTerminate(NSApp) == .terminateCancel, "Repeated quit cannot open competing confirmation")
+        return false
+    }
+    let oldDelegate = NSApp.delegate
+    NSApp.delegate = controller
+    defer { NSApp.delegate = oldDelegate; controller.confirmQuit = nil }
+    let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+        timestamp: 0, windowNumber: 0, context: nil, characters: "q", charactersIgnoringModifiers: "q",
+        isARepeat: false, keyCode: 12)!
+    check(NSApp.mainMenu?.performKeyEquivalent(with: key) == true, "Cmd-Q reaches the native Quit action")
+    let appMenu = NSApp.mainMenu!.items[0].submenu!
+    let quitItem = appMenu.items.first { $0.keyEquivalent == "q" }!
+    _ = NSApp.sendAction(quitItem.action!, to: quitItem.target, from: quitItem)
+    let quitButton = descendants(controller.content.view).compactMap { $0 as? NSButton }.first { $0.title == "Quit" }!
+    quitButton.performClick(nil)
+    check(confirmations == 3, "Cmd-Q, application menu, and popup Quit all request confirmation for hidden work")
+    check(session.identity == identity && session.pid > 0 && session.activity == .running,
+          "Canceled quit leaves session and input-waiting work intact")
+    controller.confirmQuit = nil
+    for visiblePopup in [false, true] {
+        if visiblePopup {
+            controller.showPopup()
+            try await awaitCondition("Popup opens before visible-work quit confirmation") { controller.popover.isShown }
+        }
+        let originalLevel = controller.content.view.window?.level
+        let probe = QuitAlertProbe()
+        let dismiss = Timer(timeInterval: 0.05, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                if let window = NSApp.modalWindow, window.isVisible,
+                   let content = window.contentView,
+                   let cancel = descendants(content).compactMap({ $0 as? NSButton }).first(where: { $0.title == "Cancel" }) {
+                    if visiblePopup, let popup = controller.content.view.window {
+                        check(window.level.rawValue > popup.level.rawValue, "Quit dialog has a higher level than the terminal popup")
+                        // AppKit's orderedWindows omits some popover/modal windows.
+                        // Check the compositor's actual on-screen order using only our window IDs.
+                        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+                        let numbers = windows.compactMap { $0[kCGWindowNumber as String] as? Int }
+                        if let alertIndex = numbers.firstIndex(of: window.windowNumber),
+                           let popupIndex = numbers.firstIndex(of: popup.windowNumber) {
+                            check(alertIndex < popupIndex, "Quit dialog is ordered in front of the visible terminal popup")
+                        } else { check(false, "Both confirmation and terminal popup are on screen") }
+                    }
+                    probe.visible = true
+                    probe.timer?.invalidate()
+                    cancel.performClick(nil)
+                } else if Date() > probe.deadline {
+                    probe.timer?.invalidate()
+                    NSApp.abortModal()
+                }
+            }
+        }
+        probe.timer = dismiss
+        RunLoop.main.add(dismiss, forMode: .modalPanel)
+        check(controller.applicationShouldTerminate(NSApp) == .terminateCancel && probe.visible,
+              "Production quit dialog is visible and Cancel preserves work")
+        dismiss.invalidate()
+        if visiblePopup {
+            check(controller.popover.isShown && session.identity == identity && controller.content.view.window?.level == originalLevel,
+                  "Cancel preserves the open popup, its original level, and session")
+        }
+    }
+    controller.terminal.send("continue\n")
+    try await awaitCondition("Canceled work can continue in the original shell") { session.activity == .idle }
+}
+
+@MainActor func checkQuitApproval(_ defaults: UserDefaults) async throws {
+    let idle = AppController(defaults: defaults)
+    idle.start(); idle.terminal.start()
+    try await awaitCondition("Idle quit fixture reaches prompt") { idle.terminal.session.activity == .idle }
+    idle.confirmQuit = { check(false, "Idle quit must not ask"); return false }
+    var idleReplied = false
+    idle.terminationReply = { idleReplied = $0 }
+    check(idle.applicationShouldTerminate(NSApp) == .terminateLater, "Reliably idle quit proceeds without confirmation")
+    try await awaitCondition("Idle quit reaps its shell before completing") { idleReplied }
+    idle.stop()
+    let running = AppController(defaults: defaults)
+    running.start(); running.terminal.start()
+    try await awaitCondition("Active quit fixture reaches prompt") { running.terminal.session.activity == .idle }
+    running.terminal.send("sleep 30\n")
+    try await awaitCondition("Active quit fixture starts command") { running.terminal.session.currentCommand == "sleep 30" }
+    running.confirmQuit = { true }
+    var activeReplied = false
+    running.terminationReply = { activeReplied = $0 }
+    check(running.applicationShouldTerminate(NSApp) == .terminateLater, "Approved quit begins orderly shutdown")
+    try await awaitCondition("Approved quit reaps the shell without replacement") { activeReplied && running.terminal.session.pid == 0 }
+    running.stop()
+    let starting = AppController(defaults: defaults)
+    starting.start(); starting.terminal.start()
+    starting.confirmQuit = { false }
+    check(starting.applicationShouldTerminate(NSApp) == .terminateCancel && starting.terminal.session.pid > 0,
+          "Starting or unclassified work requires confirmation")
+    starting.stop()
 }
 
 @MainActor func checkTerminal(_ controller: AppController) async throws {

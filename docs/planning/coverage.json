@@ -61,9 +61,16 @@
       ]
     },
     {
-      "name": "prove-transcript-continuation",
+      "name": "add-new-session-action",
       "depends_on": [
         "track-shell-jobs-and-ownership"
+      ],
+      "original_tasks": []
+    },
+    {
+      "name": "prove-transcript-continuation",
+      "depends_on": [
+        "add-new-session-action"
       ],
       "original_tasks": [
         "1.2",

@@ -10,7 +10,7 @@ Archives currently accumulate without a retention policy. Add explicit protectio
 
 ## Dependencies and completion
 
-Sequence: **09 of 12**. Implement and archive prerequisites first: `preserve-drafts-and-grace-period`
+Sequence: **10 of 13**. Implement and archive prerequisites first: `preserve-drafts-and-grace-period`
 
 Completion demonstration: Unstarred archives expire after seven days, stars persist and protect deletion, and unstar resets a full week.
 

@@ -1,0 +1,47 @@
+import Foundation
+
+/// Installed only in the temporary startup directory; terminal output is never parsed as control data.
+enum ShellIntegration {
+    static let script = #"""
+    zmodload zsh/system || return
+    zmodload zsh/parameter || return
+    typeset -gi __mbt_fd
+    sysopen -w -o cloexec,nonblock -u __mbt_fd -- "$__mbt_root/activity" || return
+    typeset -g __mbt_token="${__mbt_root:t}"
+    typeset -g __mbt_command=''
+    function __mbt_event {
+      local kind=$1 result=$2 command=$3 jobs='' state
+      if (( ! ${+jobstates} )); then kind=uncertain; fi
+      for state in ${(v)jobstates}; do jobs+="$state;"; done
+      builtin printf '%s\0' "$__mbt_token" "$kind" "$$" "$result" "$PWD" "$command" "$jobs" >&$__mbt_fd 2>/dev/null
+      return 0
+    }
+    function __mbt_preexec {
+      local result=$?
+      __mbt_command=$1
+      __mbt_event start "$result" "$1"
+      return 0
+    }
+    function __mbt_precmd {
+      local result=$?
+      __mbt_event prompt "$result" "$__mbt_command"
+      __mbt_command=''
+      return 0
+    }
+    # Existing functions and arrays keep their order; do not replace user hooks.
+    typeset -ga preexec_functions precmd_functions
+    preexec_functions+=(__mbt_preexec)
+    precmd_functions+=(__mbt_precmd)
+    __mbt_event ready 0 ''
+    """#
+}
+
+public enum ShellActivity: Equatable, Sendable {
+    case starting, idle, running, uncertain
+}
+
+public struct CommandRecord: Equatable, Sendable {
+    public let text: String
+    public let directory: String
+    public let exitStatus: Int32
+}

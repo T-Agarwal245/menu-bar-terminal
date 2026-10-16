@@ -9,7 +9,7 @@ Individual increments need a final combined workflow and compatibility check bef
 
 ## Dependencies and completion
 
-Sequence: **12 of 12**. Implement and archive prerequisites first: `add-history-search-and-export`
+Sequence: **13 of 13**. Implement and archive prerequisites first: `add-history-search-and-export`
 
 Completion demonstration: A clean-build local app bundle and run documentation accompany recorded lifecycle, retention, and resource acceptance evidence.
 

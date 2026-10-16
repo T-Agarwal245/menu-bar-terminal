@@ -10,7 +10,7 @@ Explicit exit already archives sessions, but dismissal does not yet dispose of i
 
 ## Dependencies and completion
 
-Sequence: **07 of 12**. Implement and archive prerequisites first: `add-history-and-session-reopening`
+Sequence: **08 of 13**. Implement and archive prerequisites first: `add-history-and-session-reopening`
 
 Completion demonstration: Safely idle work archives on dismissal, active work survives, Keep idle retains sessions, and hidden completion stays unread until its terminal is opened.
 

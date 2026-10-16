@@ -10,7 +10,7 @@ Conservative draft retention keeps shells alive indefinitely. Capture editable i
 
 ## Dependencies and completion
 
-Sequence: **08 of 12**. Implement and archive prerequisites first: `automate-idle-session-lifecycle`
+Sequence: **09 of 13**. Implement and archive prerequisites first: `automate-idle-session-lifecycle`
 
 Completion demonstration: Hidden drafts retain the shell for five minutes, then archive text/cursor; reopening restores editable input without executing it.
 

@@ -9,7 +9,7 @@ Permanent individual deletion offers no recovery, and archives cannot be managed
 
 ## Dependencies and completion
 
-Sequence: **10 of 12**. Implement and archive prerequisites first: `add-stars-and-archive-expiry`
+Sequence: **11 of 13**. Implement and archive prerequisites first: `add-stars-and-archive-expiry`
 
 Completion demonstration: Individual delete offers 30-minute recovery, Recently deleted supports restore/purge, and bulk deletion defaults to permanent while sparing stars.
 

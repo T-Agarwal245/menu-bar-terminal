@@ -9,7 +9,7 @@ The planned history experience depends on terminal-adapter behavior that has not
 
 ## Dependencies and completion
 
-Sequence: **04 of 12**. Implement and archive prerequisites first: `track-shell-jobs-and-ownership`
+Sequence: **05 of 13**. Implement and archive prerequisites first: `add-new-session-action`
 
 Completion demonstration: A reproducible adapter harness shows styled historical chunks and a fresh interactive prompt in one scrollable surface, including large-history selection and safe controls.
 

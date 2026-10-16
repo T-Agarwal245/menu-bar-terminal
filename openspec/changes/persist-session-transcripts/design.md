@@ -1,6 +1,6 @@
 ## Context
 
-See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 05; the current repository contains planning only. Assume predecessor increments are implemented and archived before this design is applied.
+See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 06; the current repository contains planning only. Assume predecessor increments are implemented and archived before this design is applied.
 
 ## Goals / Non-Goals
 
@@ -34,3 +34,7 @@ Extend the explicit-exit transition from embed-interactive-terminal: once the se
 ## Migration Plan
 
 Implement after the listed prerequisites. Re-read their main specs and the actual source before starting; revise this plan if evidence invalidates its assumptions. Verify this increment before advancing. For data changes use versioned, additive migrations and preserve existing archives; rollback must not delete user output. For pre-storage increments rollback is a local app rebuild. Archive only after implementation and its acceptance checks pass.
+
+## New session storage integration
+
+Extend add-new-session-action: commit the current transcript before irreversible replacement; if saving fails while the shell is live, retain it and offer retry. After confirmed active shutdown, drain and commit final output before launching the fresh shell. If final archival fails after exit, preserve recovery data and retry before replacement. Serialize this with explicit-exit archival to avoid duplicate shells or archives.

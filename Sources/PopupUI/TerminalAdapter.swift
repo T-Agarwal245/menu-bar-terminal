@@ -85,14 +85,14 @@ import TerminalCore
     }
 
     public func focus() { terminalView.window?.makeFirstResponder(terminalView) }
-    public func stop() { stopped = true; detach(); session.stop() }
+    public func stop(completion: (@MainActor () -> Void)? = nil) { stopped = true; detach(); session.stop(completion: completion) }
     public var displayText: String { String(decoding: terminal.getBufferAsData(), as: UTF8.self) }
     public var dimensions: (cols: Int, rows: Int) { (terminal.cols, terminal.rows) }
     public func send(_ text: String) { session.send(Array(text.utf8)) }
 
     // Parser callbacks are delivered only while a renderer is attached. Responses
     // to terminal queries continue to reach the PTY while hidden.
-    public func send(source: Terminal, data: ArraySlice<UInt8>) { session.send(Array(data)) }
+    public func send(source: Terminal, data: ArraySlice<UInt8>) { session.send(Array(data), userInput: false) }
     public func selectionChanged(source: Terminal) { if isAttached { terminalView.selectionChanged(source: source) } }
     public func showCursor(source: Terminal) { if isAttached { terminalView.showCursor(source: source) } }
     public func hideCursor(source: Terminal) { if isAttached { terminalView.hideCursor(source: source) } }

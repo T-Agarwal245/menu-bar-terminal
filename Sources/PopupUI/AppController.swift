@@ -10,6 +10,11 @@ import TerminalCore
     public let shortcuts: ShortcutCoordinator
     private let registrar: HotKeyRegistrar
     private let lifecycleLog = Logger(subsystem: "local.menubarterminal.app", category: "Lifecycle")
+    /// Override only in native checks; production uses the same alert for every quit entry point.
+    public var confirmQuit: (() -> Bool)?
+    public var terminationReply: ((Bool) -> Void)?
+    private var decidingQuit = false
+    private var quitting = false
     private var previousApp: NSRunningApplication?
     private var restoreFocusOnClose = false
     private var didStart = false
@@ -46,6 +51,10 @@ import TerminalCore
         popover.contentViewController = content
         popover.delegate = self
         content.terminal = terminal
+        terminal.session.onActivity = { [weak self] in
+            guard let self else { return }
+            content.showActivity(terminal.session.activityExplanation)
+        }
         content.onQuit = { NSApp.terminate(nil) }
         content.onShortcut = { [weak self] shortcut in self?.changeShortcut(shortcut) }
         registrar.onPress = { [weak self] in self?.togglePopup() }
@@ -204,6 +213,53 @@ import TerminalCore
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         outsideMonitor = nil
         localMonitor = nil
+    }
+
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitting { return .terminateLater }
+        guard !decidingQuit else { return .terminateCancel }
+        decidingQuit = true
+        defer { decidingQuit = false }
+        let session = terminal.session
+        let identity = session.identity
+        let needsConfirmation = session.needsQuitConfirmation || session.needsQuitConfirmation
+        if needsConfirmation {
+            let approved: Bool
+            if let confirmQuit { approved = confirmQuit() }
+            else {
+                NSApp.activate(ignoringOtherApps: true)
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = "Quit and stop terminal work?"
+                alert.informativeText = "Attached commands will be stopped, including programs waiting for input. Explicitly detached work can continue."
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: "Quit and Stop Work")
+                // App-modal presentation sets its own level, below NSPopover's.
+                // Temporarily lower the popup so the alert stays above it.
+                let popupWindow = popover.isShown ? content.view.window : nil
+                let popupLevel = popupWindow?.level
+                popupWindow?.level = .normal
+                removeDismissalMonitors()
+                approved = alert.runModal() == .alertSecondButtonReturn
+                if let popupLevel { popupWindow?.level = popupLevel }
+                if popover.isShown {
+                    installDismissalMonitors()
+                    if !approved { content.focusInitialControl() }
+                }
+            }
+            guard approved, session.identity == identity else { return .terminateCancel }
+        }
+        // Commit on the same main-queue turn as approval, before an exit callback
+        // can replace this identity. applicationWillTerminate may call stop again.
+        quitting = true
+        terminal.stop { [weak self] in
+            guard let self else { return }
+            DispatchQueue.main.async { [self] in
+                if let terminationReply { terminationReply(true) }
+                else { sender.reply(toApplicationShouldTerminate: true) }
+            }
+        }
+        return .terminateLater
     }
 
     public func applicationWillTerminate(_ notification: Notification) { stop() }

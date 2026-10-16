@@ -51,6 +51,7 @@ import TerminalCore
     public var onQuit: (() -> Void)?
     private let recorder = ShortcutRecorder(title: "", target: nil, action: nil)
     private let message = NSTextField(wrappingLabelWithString: "")
+    private let activityLabel = NSTextField(labelWithString: "Starting shell integration.")
     private let shortcutLabel = NSTextField(labelWithString: "")
     public var terminal: TerminalAdapter?
     private let terminalContainer = NSView()
@@ -81,7 +82,10 @@ import TerminalCore
         quitButton.setAccessibilityLabel("Quit Menu Bar Terminal")
         let footer = NSStackView(views: [quitButton])
         footer.spacing = 12
-        let stack = NSStackView(views: [terminalContainer, shortcutRow, message, footer])
+        activityLabel.font = .systemFont(ofSize: 11)
+        activityLabel.textColor = .secondaryLabelColor
+        activityLabel.setAccessibilityLabel("Shell activity")
+        let stack = NSStackView(views: [terminalContainer, activityLabel, shortcutRow, message, footer])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 12
@@ -107,6 +111,11 @@ import TerminalCore
         message.stringValue = error ?? "Click outside or use the shortcut to hide. Escape goes to the terminal."
         message.textColor = error == nil ? .secondaryLabelColor : .systemRed
         message.setAccessibilityLabel(error == nil ? "Popup keyboard help" : "Shortcut registration error")
+    }
+
+    public func showActivity(_ text: String) {
+        activityLabel.stringValue = text
+        activityLabel.toolTip = text
     }
 
     public func focusInitialControl() {

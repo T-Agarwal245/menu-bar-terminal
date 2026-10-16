@@ -9,7 +9,7 @@ Durable output is useful only if it can be found and continued. Deliver the core
 
 ## Dependencies and completion
 
-Sequence: **06 of 12**. Implement and archive prerequisites first: `persist-session-transcripts`
+Sequence: **07 of 13**. Implement and archive prerequisites first: `persist-session-transcripts`
 
 Completion demonstration: A paginated history list and Reopen last reopen saved output above a fresh prompt in its directory, extending the same logical session.
 

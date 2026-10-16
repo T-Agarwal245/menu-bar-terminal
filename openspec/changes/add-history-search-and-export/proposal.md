@@ -9,7 +9,7 @@ Basic history can reopen work but cannot find text inside output or provide comp
 
 ## Dependencies and completion
 
-Sequence: **11 of 12**. Implement and archive prerequisites first: `add-archive-deletion-recovery`
+Sequence: **12 of 13**. Implement and archive prerequisites first: `add-archive-deletion-recovery`
 
 Completion demonstration: Command/output searches find eligible archives; same-size details show retention, and selected or complete output can be copied or exported without a shell.
 

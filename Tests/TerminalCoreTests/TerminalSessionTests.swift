@@ -87,6 +87,7 @@ import Darwin
             try await waitUntil { FileManager.default.fileExists(atPath: jobFile.path) }
             let jobPID = Int32(try String(contentsOf: jobFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))!
             session.stop()
+            try await waitUntil { session.isShutdownComplete }
             XCTAssertEqual(session.pid, 0)
             var status: Int32 = 0
             XCTAssertEqual(waitpid(pid, &status, WNOHANG), -1)

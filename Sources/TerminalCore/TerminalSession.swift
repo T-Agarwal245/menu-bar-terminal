@@ -8,6 +8,21 @@ import PTYSupport
     public private(set) var pid: pid_t = 0
     public var onOutput: (([UInt8]) -> Void)?
     public var onExit: ((Int32) -> Void)?
+    public private(set) var activity: ShellActivity = .starting
+    public private(set) var activityExplanation = "Starting shell integration."
+    public private(set) var currentDirectory = ""
+    public private(set) var currentCommand: String?
+    public private(set) var lastCommand: CommandRecord?
+    public var onActivity: (() -> Void)?
+    private var control: Int32 = -1
+    private var controlReader: DispatchSourceRead?
+    private var controlBuffer = Data()
+    private var startupDeadline: DispatchWorkItem?
+    private var shellIdentity: UInt64 = 0
+    private var promptReliable = false
+    private var atPrompt = false
+    private var jobs: [pid_t: UInt64] = [:]
+    private var jobMonitors: [pid_t: DispatchSourceProcess] = [:]
     private var master: Int32 = -1
     private var reader: DispatchSourceRead?
     private var writer: DispatchSourceWrite?
@@ -15,14 +30,21 @@ import PTYSupport
     private var pendingInput = Data()
     private var shim: URL?
     private var stopping = false
+    public private(set) var isShutdownComplete = true
+    private var stopCallbacks: [@MainActor () -> Void] = []
 
     public init() {}
 
     public func start(environment: [String: String] = ProcessInfo.processInfo.environment,
                       directory: String = NSHomeDirectory(), cols: Int = 80, rows: Int = 24) throws {
-        guard pid == 0 else { return }
+        guard pid == 0, isShutdownComplete else { return }
         stopping = false
         identity = UUID()
+        atPrompt = false
+        currentCommand = nil
+        lastCommand = nil
+        currentDirectory = directory
+        setActivity(.starting, "Starting shell integration.")
         let shim = FileManager.default.temporaryDirectory.appendingPathComponent("menu-bar-zsh-\(identity.uuidString)")
         try FileManager.default.createDirectory(at: shim, withIntermediateDirectories: false,
                                                attributes: [.posixPermissions: 0o700])
@@ -39,8 +61,30 @@ import PTYSupport
         if [[ -r ${ZDOTDIR-$HOME}/.zshenv ]]; then
           source "${ZDOTDIR-$HOME}/.zshenv"
         fi
+        typeset -g __mbt_root='\(shim.path)'
+        typeset -g __mbt_zdotdir_set=${+ZDOTDIR}
+        typeset -g __mbt_zdotdir=${ZDOTDIR-}
+        if [[ -o rcs ]]; then export ZDOTDIR=$__mbt_root; fi
+        """
+        let rc = """
+        if [[ $__mbt_zdotdir_set == 1 ]]; then
+          export ZDOTDIR=$__mbt_zdotdir
+        else
+          unset ZDOTDIR
+        fi
+        unset __mbt_zdotdir_set __mbt_zdotdir
+        if [[ -r ${ZDOTDIR-$HOME}/.zshrc ]]; then
+          source "${ZDOTDIR-$HOME}/.zshrc"
+        fi
+        source "$__mbt_root/integration.zsh"
         """
         do {
+            try rc.write(to: shim.appendingPathComponent(".zshrc"), atomically: true, encoding: .utf8)
+            try ShellIntegration.script.write(to: shim.appendingPathComponent("integration.zsh"), atomically: true, encoding: .utf8)
+            let fifo = shim.appendingPathComponent("activity").path
+            guard mkfifo(fifo, 0o600) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            control = Darwin.open(fifo, O_RDWR | O_NONBLOCK | O_CLOEXEC)
+            guard control >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
             try startup.write(to: shim.appendingPathComponent(".zshenv"), atomically: true, encoding: .utf8)
             var env = environment
             env["HOME"] = env["HOME"] ?? NSHomeDirectory()
@@ -60,9 +104,23 @@ import PTYSupport
             }
             guard pid > 0 else { pid = 0; throw POSIXError(.init(rawValue: errno) ?? .EIO) }
         } catch {
+            closeDescriptors()
             removeShim()
             throw error
         }
+        shellIdentity = terminal_process_identity(pid)
+        let activitySource = DispatchSource.makeReadSource(fileDescriptor: control, queue: .main)
+        controlReader = activitySource
+        let controlFD = control
+        activitySource.setCancelHandler { Darwin.close(controlFD) }
+        activitySource.setEventHandler { [weak self] in self?.drainActivity() }
+        activitySource.activate()
+        let deadline = DispatchWorkItem { [weak self] in
+            guard let self, activity == .starting else { return }
+            setActivity(.uncertain, "Shell integration is unavailable; this session will be kept alive.")
+        }
+        startupDeadline = deadline
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: deadline)
         let descriptor = dup(master)
         guard descriptor >= 0 else { stop(); throw POSIXError(.EMFILE) }
         _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
@@ -77,8 +135,13 @@ import PTYSupport
         monitor.activate()
     }
 
-    public func send(_ bytes: [UInt8]) {
+    public func send(_ bytes: [UInt8], userInput: Bool = true) {
         guard master >= 0, !stopping else { return }
+        // Input can launch work before its structured start event reaches us.
+        if userInput, !bytes.isEmpty, activity == .idle {
+            atPrompt = false
+            setActivity(.uncertain, "Input pending; waiting for shell activity.")
+        }
         pendingInput.append(contentsOf: bytes)
         flushInput()
     }
@@ -143,25 +206,179 @@ import PTYSupport
         _ = ioctl(master, TIOCSWINSZ, &size)
     }
 
-    public func stop() {
+    public func stop(completion: (@MainActor () -> Void)? = nil) {
+        if let completion { stopCallbacks.append(completion) }
+        if stopping && !isShutdownComplete { return }
         stopping = true // Set before signaling: termination must never create a replacement.
-        guard pid > 0 else { closeDescriptors(); removeShim(); return }
+        guard pid > 0 else {
+            closeDescriptors(); removeShim(); finishStop(); return
+        }
+        drainActivity()
+        let shell = pid
+        let paused = jobs.filter { terminal_process_stopped($0.key) != 0 }
+        let stamp = shellIdentity
         let foreground = master >= 0 ? tcgetpgrp(master) : -1
-        if foreground > 0 && foreground != getpgrp() { kill(-foreground, SIGHUP) }
-        kill(-pid, SIGHUP)
-        kill(pid, SIGHUP)
-        // Bound shutdown even if a shell/job traps HUP. Only directly known groups are owned here.
-        if foreground > 0 && foreground != getpgrp() { kill(-foreground, SIGKILL) }
-        kill(-pid, SIGKILL)
-        kill(pid, SIGKILL)
-        var status: Int32 = 0
-        while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
+        isShutdownComplete = false
         pid = 0
+        // Cancellation releases all duplicated PTY descriptors on the main queue.
+        // Never wait on that queue for a child that is exiting through tty teardown.
         closeDescriptors()
         removeShim()
+        Task.detached { [weak self] in
+            for (job, jobStamp) in paused {
+                terminal_hangup_paused_job(job, jobStamp, shell)
+            }
+            terminal_shutdown(shell, foreground, stamp)
+            await self?.finishStop()
+        }
+    }
+
+    private func finishStop() {
+        isShutdownComplete = true
+        let callbacks = stopCallbacks
+        stopCallbacks.removeAll()
+        callbacks.forEach { $0() }
+    }
+
+    /// Synchronously consume pending events before a destructive decision.
+    public func refreshActivity() {
+        drainActivity()
+        guard pid > 0 else { return }
+        let foreground = master >= 0 ? tcgetpgrp(master) : -1
+        if foreground > 0 && foreground != pid {
+            setActivity(.running, "A foreground program is running or waiting for input.")
+        }
+    }
+
+    public var needsQuitConfirmation: Bool {
+        refreshActivity()
+        return pid > 0 && activity != .idle
+    }
+
+    private func setActivity(_ value: ShellActivity, _ explanation: String) {
+        activity = value
+        activityExplanation = explanation
+        onActivity?()
+    }
+
+    private func drainActivity() {
+        guard control >= 0 else { return }
+        var bytes = [UInt8](repeating: 0, count: 8192)
+        while true {
+            let count = Darwin.read(control, &bytes, bytes.count)
+            if count > 0 { controlBuffer.append(contentsOf: bytes.prefix(count)) }
+            else if count < 0 && errno == EINTR { continue }
+            else { break }
+            if controlBuffer.count > 1_048_576 {
+                controlBuffer.removeAll()
+                atPrompt = false
+                setActivity(.uncertain, "Shell activity exceeded the channel limit; this session will be kept alive.")
+                return
+            }
+        }
+        // Seven NUL-terminated fields per event; arbitrary Unicode/newlines are data.
+        while true {
+            var ends: [Data.Index] = []
+            for index in controlBuffer.indices where controlBuffer[index] == 0 {
+                ends.append(index)
+                if ends.count == 7 { break }
+            }
+            guard ends.count == 7 else { break }
+            var start = controlBuffer.startIndex
+            let fields = ends.map { end -> String in
+                defer { start = end + 1 }
+                return String(decoding: controlBuffer[start..<end], as: UTF8.self)
+            }
+            controlBuffer.removeSubrange(..<(ends[6] + 1))
+            acceptActivity(fields)
+        }
+    }
+
+    private func acceptActivity(_ fields: [String]) {
+        guard let shim, fields[0] == shim.lastPathComponent, Int32(fields[2]) == pid else {
+            atPrompt = false
+            setActivity(.uncertain, "Unrecognized shell activity; this session will be kept alive.")
+            return
+        }
+        if fields[1] != "ready" { startupDeadline?.cancel(); startupDeadline = nil }
+        currentDirectory = fields[4]
+        switch fields[1] {
+        case "ready":
+            setActivity(.starting, "Waiting for the first shell prompt.")
+        case "start":
+            atPrompt = false
+            currentCommand = fields[5]
+            updateJobs(fields[6])
+            setActivity(.running, "A command is running or waiting for input.")
+        case "prompt":
+            if !fields[5].isEmpty, let result = Int32(fields[3]) {
+                lastCommand = CommandRecord(text: fields[5], directory: currentDirectory, exitStatus: result)
+            }
+            currentCommand = nil
+            atPrompt = true
+            updateJobs(fields[6])
+        default:
+            atPrompt = false
+            setActivity(.uncertain, "Unknown shell activity; this session will be kept alive.")
+        }
+    }
+
+    private func updateJobs(_ description: String) {
+        jobMonitors.values.forEach { $0.cancel() }; jobMonitors.removeAll(); jobs.removeAll()
+        promptReliable = true
+        // zsh jobstates values: running:+:123=running:124=suspended
+        for job in description.split(separator: ";") {
+            for process in job.split(separator: ":", omittingEmptySubsequences: false).dropFirst(2) {
+                let parts = process.split(separator: "=", maxSplits: 1)
+                guard parts.count == 2, let jobPID = Int32(parts[0]) else { promptReliable = false; continue }
+                let stamp = terminal_process_identity(jobPID)
+                let alive = terminal_process_alive(jobPID, stamp)
+                if alive < 0 {
+                    if kill(jobPID, 0) == 0 || errno != ESRCH { promptReliable = false }
+                    continue
+                }
+                if alive == 0 { continue }
+                guard parts[1].hasPrefix("running") || parts[1].hasPrefix("suspended") else {
+                    promptReliable = false
+                    continue
+                }
+                guard terminal_same_session(jobPID, pid) != 0 else { promptReliable = false; continue }
+                jobs[jobPID] = stamp
+                let source = DispatchSource.makeProcessSource(identifier: jobPID, eventMask: .exit, queue: .main)
+                source.setEventHandler { [weak self] in
+                    guard let self, jobs[jobPID] == stamp else { return }
+                    jobs.removeValue(forKey: jobPID)
+                    jobMonitors.removeValue(forKey: jobPID)?.cancel()
+                    if atPrompt { classifyPrompt() }
+                }
+                jobMonitors[jobPID] = source
+                source.activate()
+            }
+        }
+        if promptReliable {
+            if atPrompt { classifyPrompt() }
+        } else { setActivity(.uncertain, "Job ownership is uncertain; this session will be kept alive.") }
+    }
+
+    private func classifyPrompt() {
+        guard promptReliable else {
+            setActivity(.uncertain, "Job ownership is uncertain; this session will be kept alive.")
+            return
+        }
+        setActivity(jobs.isEmpty ? .idle : .running, jobs.isEmpty
+            ? "Ready for a command."
+            : "Background or paused work is attached to this session.")
     }
 
     private func closeDescriptors() {
+        startupDeadline?.cancel(); startupDeadline = nil
+        jobMonitors.values.forEach { $0.cancel() }; jobMonitors.removeAll(); jobs.removeAll()
+        if let controlReader {
+            controlReader.cancel()
+            self.controlReader = nil
+        } else if control >= 0 { Darwin.close(control) }
+        control = -1
+        controlBuffer.removeAll()
         reader?.cancel(); reader = nil
         writer?.cancel(); writer = nil
         child?.cancel(); child = nil

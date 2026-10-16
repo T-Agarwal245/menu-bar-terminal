@@ -1,6 +1,6 @@
 ## Context
 
-See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 04; the current repository contains planning only. Assume predecessor increments are implemented and archived before this design is applied.
+See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 05; the current repository contains planning only. Assume predecessor increments are implemented and archived before this design is applied.
 
 ## Goals / Non-Goals
 
