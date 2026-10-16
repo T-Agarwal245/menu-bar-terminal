@@ -5,6 +5,7 @@ Working sessions currently have no durable record. Add bounded, failure-aware st
 ## What Changes
 
 - Commands, output, directory, result, and recovery metadata survive restart; failed archival retains the live session.
+- Explicit session-shell exit immediately archives the ended session before starting a fresh session, independent of visibility or retention flags; failed saves preserve ended output for retry.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
 ## Dependencies and completion

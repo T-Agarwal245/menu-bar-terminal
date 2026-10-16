@@ -37,3 +37,10 @@ An unsubmitted draft SHALL follow the five-minute grace rule when capture is rel
 #### Scenario: Draft capture becomes uncertain
 - **WHEN** the app cannot reliably capture the current editable buffer
 - **THEN** the session remains live without destructive timeout or switching
+
+### Requirement: Explicit exit bypasses draft grace
+Explicit session-shell exit SHALL cancel any pending draft deadline and immediately archive the ended session before replacement, regardless of Keep idle, draft grace, or other retention flags. Reliably captured draft metadata SHALL be saved where applicable without waiting for the grace period. A cancelled or stale deadline SHALL NOT affect the replacement session. Archival failures SHALL preserve the ended transcript for retry as specified by durable storage.
+
+#### Scenario: Exit before grace expires
+- **WHEN** the session shell explicitly exits while its hidden-draft grace deadline is pending
+- **THEN** the deadline is cancelled, the session is immediately archived and replaced, and the old deadline cannot affect the new session

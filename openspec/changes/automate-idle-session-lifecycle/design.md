@@ -22,6 +22,10 @@ Add a minimal additive ZLE empty/nonempty-buffer indication in this increment, p
 
 Hidden completion retains the shell until its terminal is opened and later dismissed idle. Keep idle is per-session and never inherited by a new session. Display combined icon state plus text; History browsing alone does not acknowledge completion.
 
+### 4. Keep explicit exit separate from dismissal
+
+Keep idle and active/uncertain-state retention govern dismissal, not an already-completed explicit session-shell exit. Preserve the immediate archive-before-replacement transition from persist-session-transcripts regardless of flags or visibility; never wait for reopening or idle dismissal. Reset Keep idle on the fresh session. A rejected exit or nested-shell exit does not count as session termination.
+
 ## Risks / Trade-offs
 
 - [Dismissal races with execution or write failure] -> Serialize transitions and retain on uncertain state or persistence failure.

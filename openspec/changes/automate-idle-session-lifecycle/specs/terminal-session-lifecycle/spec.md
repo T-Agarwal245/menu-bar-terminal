@@ -35,3 +35,10 @@ Until draft capture and restoration are available, an unsubmitted or uncertain d
 #### Scenario: Dismiss unfinished input
 - **WHEN** the user hides an idle shell containing an unfinished command
 - **THEN** the shell and text remain live without an automatic timeout
+
+### Requirement: Explicit exit overrides retention
+Explicit exit that terminates the session shell SHALL immediately follow the archive-before-replacement contract, regardless of Keep idle, visibility, or other retention flags. Dismissal retention and hidden completion acknowledgement SHALL NOT delay this transition. Keep idle SHALL default to off in the replacement.
+
+#### Scenario: Exit with Keep idle enabled
+- **WHEN** exit ends a session shell with Keep idle enabled
+- **THEN** the ended session is immediately archived and replaced with a fresh session whose Keep idle is off

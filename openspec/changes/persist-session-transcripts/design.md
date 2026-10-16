@@ -22,6 +22,10 @@ Transactionally mark an archive complete after its output flush succeeds. Persis
 
 Use tombstones and retryable file cleanup because database transactions cannot atomically remove transcript files. Reserve optional draft/star/deadline fields with schema defaults, but do not expose later UI or claim later feature support.
 
+### 4. Archive explicit exit before replacing the session
+
+Extend the explicit-exit transition from embed-interactive-terminal: once the session shell has actually exited, drain final output and immediately flush/commit its logical session as an archive before creating the fresh session. This is independent of popup visibility and all retention flags, with no idle or grace-period wait. Later Keep idle, draft grace, and Star features must preserve this precedence. Preserve applicable metadata on the ended archive; replacement gets a new session identity and default flags. A failed save cannot retain an already-exited shell: retain the ended transcript and recovery state, show an error, and retry archival before replacement rather than silently discarding it or claiming success. Nested-shell exit and app shutdown do not invoke this transition.
+
 ## Risks / Trade-offs
 
 - [Storage fills or app exits between writes] -> Fault-inject failed writes and interrupted metadata/file cleanup.

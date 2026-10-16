@@ -1,6 +1,6 @@
 ## Context
 
-See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 02; the current repository contains planning only. Assume predecessor increments are implemented and archived before this design is applied.
+See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 02; the popup foundation is implemented and archived. Assume predecessor increments are implemented and archived before this design is applied.
 
 ## Goals / Non-Goals
 
@@ -21,6 +21,10 @@ Launch interactive zsh using an app-scoped startup shim that preserves normal st
 ### 3. Retain sessions conservatively on dismissal at this stage; automatic archive/disposal awaits storage and reliable job tracking
 
 Retain sessions conservatively on dismissal at this stage; automatic archive/disposal awaits storage and reliable job tracking. Basic shutdown must close/reap the shell and known foreground group; the next change must validate the full descendant ownership contract before broader use.
+
+### 4. Separate dismissal from terminal input and shell exit
+
+Escape is terminal input and never dismisses the popup. During shortcut recording it only cancels recording. Remove the popup Close button, Escape-to-close handling, and corresponding help text. The icon opens the popup; clicking it while already open does not dismiss it. Only an outside click or the configured shortcut dismisses the popup. Focus the terminal on opening and after shortcut recording. When exit actually ends the app-owned session shell, drain remaining PTY output, reap the shell, and immediately create a fresh session with new session identity in the same popup without changing visibility. Do not restart for exit from a nested shell or an exit rejected by zsh while the session shell remains alive. App shutdown must not trigger replacement. Durable exit-triggered archival is added in persist-session-transcripts.
 
 ## Risks / Trade-offs
 

@@ -5,6 +5,7 @@ Archives currently accumulate without a retention policy. Add explicit protectio
 ## What Changes
 
 - Unstarred archives expire after seven days, stars persist and protect deletion, and unstar resets a full week.
+- Explicit session-shell exit archives immediately even when starred or Keep idle is enabled; the archive keeps its star and replacement uses default flags.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
 ## Dependencies and completion

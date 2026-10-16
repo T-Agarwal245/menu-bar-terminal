@@ -22,6 +22,10 @@ Extend the existing deadline service to the nearest indexed archive or draft dea
 
 Add Star and overflow Close without saving with protection checked at action time. Discard removes the entire logical transcript, including prior resumed segments, without a recovery entry. Until recovery actions exist, provide a clearly labeled permanent individual archive delete for unstarred archives; the next change replaces that temporary behavior with recoverable deletion.
 
+### 4. Preserve Star through exit archival
+
+Star protects deletion and expiry, not shell lifetime or archival. Explicit session-shell exit immediately archives the entire ended logical session with its star preserved before creating a new session with default flags. Keep idle and grace do not defer this transition. A starred exit archive has no expiry; an unstarred exit archive receives the normal seven-day deadline. Close without saving remains a separate destructive session action and never dismisses the popup; it is not the removed popup Close button.
+
 ## Risks / Trade-offs
 
 - [Expiry races with star, activation, or discard] -> Serialize lifecycle events and check protection/eligibility transactionally.

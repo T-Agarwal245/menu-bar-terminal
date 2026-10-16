@@ -5,6 +5,7 @@ Conservative draft retention keeps shells alive indefinitely. Capture editable i
 ## What Changes
 
 - Hidden drafts retain the shell for five minutes, then archive text/cursor; reopening restores editable input without executing it.
+- Explicit session-shell exit bypasses draft grace, cancels its pending deadline, and immediately archives before replacement.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
 ## Dependencies and completion

@@ -22,6 +22,10 @@ Persist draft and cursor with the same transcript transaction. Implement hidden 
 
 Replace the temporary always-retain draft contract with the precise grace behavior. Once reliable capture exists, source drafts may be saved during archive activation; failed capture retains the old guard.
 
+### 4. Cancel grace on explicit session exit
+
+Explicit session-shell exit takes precedence over draft grace and Keep idle: cancel the ended session deadline and archive immediately before starting a fresh session. Preserve reliably captured draft metadata where applicable without waiting for a timeout. A stale deadline must never archive or terminate the replacement. Preserve failed-archive retry behavior from persist-session-transcripts.
+
 ## Risks / Trade-offs
 
 - [Custom widgets or multiline input break capture] -> Test representative configurations and preserve unknown-state fallback.

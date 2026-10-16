@@ -1,6 +1,6 @@
 ## 1. Implementation and verification
 
-- [ ] 1.1 Add persistent Star toggles and archive star metadata; verify restart, resumed-session protection, and distinct Keep idle behavior.
+- [ ] 1.1 Add persistent Star toggles and archive star metadata; verify restart, resumed-session protection, and distinct Keep idle behavior; verify exit immediately archives starred/Keep idle sessions, preserves archive Star/expiry rules, and resets flags on replacement.
 - [ ] 1.2 Implement seven-day expiry and repeated-unstar resets; use a controlled clock to verify initial archive, rearchive, old star, and repeated unstar deadlines.
 - [ ] 1.3 Extend the shared nearest-deadline service to indexed archive expiry; verify launch/wake catch-up and hundreds of archives without per-item polling.
 - [ ] 1.4 Add overflow Close without saving and temporary permanent individual archive delete; verify starred actions are disabled and transactionally protected against stale state.

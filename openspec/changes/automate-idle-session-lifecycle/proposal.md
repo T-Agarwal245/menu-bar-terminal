@@ -1,10 +1,11 @@
 ## Why
 
-Archival is manual and hidden shell state is not visible. Automate safe disposal now that activity and durable saving exist.
+Explicit exit already archives sessions, but dismissal does not yet dispose of idle shells and hidden shell state is not visible. Automate safe disposal now that activity and durable saving exist.
 
 ## What Changes
 
 - Safely idle work archives on dismissal, active work survives, Keep idle retains sessions, and hidden completion stays unread until its terminal is opened.
+- Explicit session-shell exit remains an immediate archive-and-replace operation, overriding Keep idle and ordinary dismissal retention.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
 ## Dependencies and completion

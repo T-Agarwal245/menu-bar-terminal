@@ -17,3 +17,14 @@ The popup SHALL host one interactive terminal with input, output, selection, cop
 #### Scenario: Interact across dismissal
 - **WHEN** the user runs a command, hides the popup, and reopens it
 - **THEN** the same shell and its output remain usable
+
+### Requirement: Replace an explicitly exited session
+When exit ends the app-owned session shell, the app SHALL drain remaining output, reap that shell, and immediately start a fresh terminal session with a new identity in the same popup, preserving popup visibility. Before durable transcript storage exists, this transition SHALL NOT claim to archive the ended session. Exiting a nested shell or a rejected exit that leaves the session shell alive SHALL NOT replace the session. App shutdown SHALL NOT start a replacement shell.
+
+#### Scenario: Exit the session shell
+- **WHEN** exit terminates the app-owned session shell while the popup is open
+- **THEN** a fresh terminal prompt appears in the same open popup without another activation
+
+#### Scenario: Exit a nested shell
+- **WHEN** exit returns from a nested shell to the still-running session shell
+- **THEN** the same session remains active without replacement
