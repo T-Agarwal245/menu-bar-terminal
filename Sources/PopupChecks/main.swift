@@ -8,6 +8,7 @@ import TerminalCore
 @MainActor func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     guard condition() else { fputs("FAIL: \(message)\n", stderr); exit(1) }
     print("PASS: \(message)")
+    fflush(stdout)
 }
 
 // Exercise this app's Carbon handler directly; no physical keystrokes are synthesized.
@@ -31,6 +32,17 @@ import TerminalCore
     let defaults = UserDefaults(suiteName: suite)!
     let controller = AppController(defaults: defaults)
     controller.start()
+    if CommandLine.arguments.contains("--confirmations-only") {
+        controller.showPopup()
+        try await awaitCondition("Confirmation fixture popup opens") { controller.popover.isShown }
+        try await checkQuitCancellation(controller)
+        try await checkNewSession(controller)
+        try await checkQuitApproval(defaults)
+        controller.stop()
+        defaults.removePersistentDomain(forName: suite)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     // A user may activate the popup before the system has laid out its status item.
     let firstOpenStarted = ContinuousClock.now
     controller.togglePopup()
@@ -95,6 +107,7 @@ import TerminalCore
     try await Task.sleep(for: .milliseconds(250))
     check(NSWorkspace.shared.frontmostApplication?.processIdentifier == previousPID, "Explicit close restores the previous app's focus")
     try await checkQuitCancellation(controller)
+    try await checkNewSession(controller)
     try await checkTerminal(controller)
     try await checkQuitApproval(defaults)
     controller.stop()
@@ -210,7 +223,12 @@ import TerminalCore
     _ = NSApp.sendAction(quitItem.action!, to: quitItem.target, from: quitItem)
     let quitButton = descendants(controller.content.view).compactMap { $0 as? NSButton }.first { $0.title == "Quit" }!
     quitButton.performClick(nil)
-    check(confirmations == 3, "Cmd-Q, application menu, and popup Quit all request confirmation for hidden work")
+    check(confirmations == 2 && controller.content.isConfirming && NSApp.modalWindow == nil,
+          "Cmd-Q and menu Quit use dialogs; popup Quit uses inline confirmation")
+    check(NSApp.mainMenu?.performKeyEquivalent(with: key) == true,
+          "Command–Q supersedes pending inline Quit")
+    check(confirmations == 3 && !controller.content.isConfirming,
+          "Command–Q retains its dialog confirmation while an inline action is pending")
     check(session.identity == identity && session.pid > 0 && session.activity == .running,
           "Canceled quit leaves session and input-waiting work intact")
     controller.confirmQuit = nil
@@ -275,10 +293,18 @@ import TerminalCore
     try await awaitCondition("Active quit fixture reaches prompt") { running.terminal.session.activity == .idle }
     running.terminal.send("sleep 30\n")
     try await awaitCondition("Active quit fixture starts command") { running.terminal.session.currentCommand == "sleep 30" }
-    running.confirmQuit = { true }
+    running.confirmQuit = { check(false, "Inline-approved Quit must not open a second dialog"); return false }
     var activeReplied = false
     running.terminationReply = { activeReplied = $0 }
-    check(running.applicationShouldTerminate(NSApp) == .terminateLater, "Approved quit begins orderly shutdown")
+    let previousDelegate = NSApp.delegate
+    NSApp.delegate = running
+    running.requestQuitFromPopup()
+    check(running.content.isConfirming && running.terminal.session.pid > 0,
+          "Popup Quit waits for inline approval before stopping work")
+    let approveQuit = descendants(running.content.view).compactMap { $0 as? NSButton }
+        .first { $0.identifier?.rawValue == "confirmation-approve" }!
+    approveQuit.performClick(nil)
+    NSApp.delegate = previousDelegate
     try await awaitCondition("Approved quit reaps the shell without replacement") { activeReplied && running.terminal.session.pid == 0 }
     running.stop()
     let starting = AppController(defaults: defaults)
@@ -287,6 +313,154 @@ import TerminalCore
     check(starting.applicationShouldTerminate(NSApp) == .terminateCancel && starting.terminal.session.pid > 0,
           "Starting or unclassified work requires confirmation")
     starting.stop()
+}
+
+@MainActor func checkNewSession(_ controller: AppController) async throws {
+    controller.showPopup()
+    let terminal = controller.terminal
+    let session = terminal.session
+    try await awaitCondition("Replacement fixture opens at idle") {
+        controller.popover.isShown && session.activity == .idle
+    }
+    let button = descendants(controller.content.view).compactMap { $0 as? NSButton }
+        .first { $0.title == "New session" }!
+    let initial = session.identity
+    controller.confirmNewSession = { check(false, "Empty idle replacement does not ask"); return false }
+    button.performClick(nil)
+    controller.newSession()
+    try await awaitCondition("Idle replacement creates a fresh shell") {
+        session.identity != initial && session.activity == .idle && !terminal.isReplacing
+    }
+    let fresh = session.identity
+    try await Task.sleep(for: .milliseconds(150))
+    check(session.identity == fresh, "Duplicate requests and exit callbacks create only one replacement")
+    check(button.isEnabled, "Replacement enables the accessible control")
+    check(controller.popover.isShown, "Replacement keeps the popup open")
+    try await awaitCondition("Replacement restores terminal focus") {
+        controller.content.view.window?.firstResponder === terminal.terminalView
+    }
+    var confirmations = 0
+    controller.confirmNewSession = {
+        confirmations += 1
+        controller.newSession()
+        return false
+    }
+    terminal.send("print DRAFT_PRESERVED")
+    controller.newSession()
+    check(confirmations == 1 && session.identity == fresh && session.pid > 0,
+          "Draft and uncertain input require confirmation; repeated requests cannot nest")
+    controller.confirmNewSession = nil
+    controller.newSession()
+    check(controller.content.isConfirming && NSApp.modalWindow == nil,
+          "New session confirmation is integrated into the popup")
+    let cancel = descendants(controller.content.view).compactMap { $0 as? NSButton }.first { $0.title == "Cancel" }!
+    controller.content.view.layoutSubtreeIfNeeded()
+    check(!terminal.terminalView.isHiddenOrHasHiddenAncestor && terminal.isAttached,
+          "Confirmation keeps the live terminal visible and attached")
+    let terminalFrame = terminal.terminalView.convert(terminal.terminalView.bounds, to: controller.content.view)
+    let cancelFrame = cancel.convert(cancel.bounds, to: controller.content.view)
+    check(!terminalFrame.intersects(cancelFrame),
+          "Floating menu confirmation stays clear of the running terminal")
+    if CommandLine.arguments.contains("--capture-confirmation"),
+       let bitmap = controller.content.view.bitmapImageRepForCachingDisplay(in: controller.content.view.bounds) {
+        controller.content.view.cacheDisplay(in: controller.content.view.bounds, to: bitmap)
+        try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/private/tmp/menu-bar-confirmation-preview.png"))
+    }
+    cancel.performClick(nil)
+    check(!controller.content.isConfirming && session.identity == fresh &&
+          controller.content.view.window?.firstResponder === terminal.terminalView,
+          "Inline draft confirmation Cancel preserves identity and restores focus")
+    controller.confirmNewSession = { confirmations += 1; return false }
+    terminal.send("\n")
+    try await awaitCondition("Canceled draft remains executable") {
+        session.activity == .idle && session.lastCommand?.text == "print DRAFT_PRESERVED"
+    }
+    terminal.send("print DISCARD_THIS_DRAFT")
+    controller.confirmNewSession = nil
+    controller.newSession()
+    controller.closePopup(restoringFocus: false)
+    check(!controller.content.isConfirming && session.pid > 0,
+          "Dismissal cancels inline confirmation without replacing the session")
+    let hiddenIdentity = session.identity
+    controller.showPopup()
+    try await awaitCondition("Draft session reopens after canceled inline confirmation") { controller.popover.isShown }
+    check(session.identity == hiddenIdentity, "Dismissal preserves the original draft session")
+    controller.confirmNewSession = nil
+    controller.newSession()
+    check(controller.content.isConfirming, "Draft replacement waits for inline approval")
+    let approve = descendants(controller.content.view).compactMap { $0 as? NSButton }
+        .first { $0.identifier?.rawValue == "confirmation-approve" }!
+    approve.performClick(nil)
+    try await awaitCondition("Confirmed draft replacement reaches a new empty session") {
+        session.identity != fresh && session.activity == .idle && !terminal.isReplacing
+    }
+    check(!terminal.displayText.contains("DISCARD_THIS_DRAFT"),
+          "Approved draft replacement clears the old terminal")
+    controller.confirmNewSession = { confirmations += 1; return false }
+    for command in ["read replacement_answer", "sleep 30 &", "sleep 30 & job=$!; kill -STOP $job"] {
+        terminal.send(command + "\n")
+        try await awaitCondition("Replacement fixture reports attached work") {
+            session.activity == .running && (session.currentCommand == command || session.lastCommand?.text == command)
+        }
+        let identity = session.identity
+        let count = confirmations
+        controller.newSession()
+        check(confirmations == count + 1 && session.identity == identity && session.pid > 0,
+              "Cancel preserves input-waiting, background, or suspended work")
+        controller.confirmNewSession = { true }
+        controller.newSession()
+        try await awaitCondition("Confirmed replacement stops attached work and reaches a fresh prompt") {
+            session.identity != identity && session.activity == .idle && !terminal.isReplacing
+        }
+        controller.confirmNewSession = { confirmations += 1; return false }
+    }
+    let detachedFile = FileManager.default.temporaryDirectory.appendingPathComponent("replacement-detached-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: detachedFile) }
+    let unrelated = Process()
+    unrelated.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    unrelated.arguments = ["30"]
+    try unrelated.run()
+    defer { unrelated.terminate(); unrelated.waitUntilExit() }
+    terminal.send("/usr/bin/nohup /bin/sleep 30 </dev/null >/dev/null 2>&1 & print $! > '\(detachedFile.path)'; disown\n")
+    try await awaitCondition("Detached replacement fixture reaches idle") {
+        FileManager.default.fileExists(atPath: detachedFile.path) && session.activity == .idle
+    }
+    let detachedPID = Int32(try String(contentsOf: detachedFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))!
+    defer { kill(detachedPID, SIGKILL) }
+    let detachedIdentity = session.identity
+    controller.newSession()
+    try await awaitCondition("Replacement with detached work completes") {
+        session.identity != detachedIdentity && session.activity == .idle && !terminal.isReplacing
+    }
+    check(kill(detachedPID, 0) == 0 && unrelated.isRunning,
+          "Explicitly detached and unrelated work survive New session")
+    // An exit delivered inside the modal loop invalidates the original approval.
+    terminal.send("read replacement_race\n")
+    try await awaitCondition("Identity-race fixture starts") { session.currentCommand == "read replacement_race" }
+    let beforeRace = session.identity
+    controller.confirmNewSession = { terminal.replaceSession(); return true }
+    controller.newSession()
+    try await awaitCondition("Racing replacement completes once") {
+        session.identity != beforeRace && session.activity == .idle && !terminal.isReplacing
+    }
+    let afterRace = session.identity
+    try await Task.sleep(for: .milliseconds(150))
+    check(session.identity == afterRace, "Approval does not replace a different or already replacing session")
+
+    terminal.launchSession = { throw NSError(domain: "LaunchFixture", code: 1) }
+    controller.confirmNewSession = { true }
+    controller.newSession()
+    try await awaitCondition("Launch failure is retryable") {
+        !terminal.isReplacing && terminal.lastError != nil && button.isEnabled
+    }
+    check(controller.content.visibleError != nil && controller.popover.isShown,
+          "Launch failure is visible inside the open popup")
+    terminal.launchSession = nil
+    button.performClick(nil)
+    try await awaitCondition("New session retries failed launch") {
+        session.pid > 0 && session.activity == .idle && terminal.lastError == nil
+    }
+    controller.confirmNewSession = nil
 }
 
 @MainActor func checkTerminal(_ controller: AppController) async throws {

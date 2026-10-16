@@ -10,9 +10,11 @@ import TerminalCore
     public let shortcuts: ShortcutCoordinator
     private let registrar: HotKeyRegistrar
     private let lifecycleLog = Logger(subsystem: "local.menubarterminal.app", category: "Lifecycle")
-    /// Override only in native checks; production uses the same alert for every quit entry point.
+    /// Override only in native checks; production uses a native alert for external quit entry points.
     public var confirmQuit: (() -> Bool)?
     public var terminationReply: ((Bool) -> Void)?
+    public var confirmNewSession: (() -> Bool)?
+    private var decidingReplacement = false
     private var decidingQuit = false
     private var quitting = false
     private var previousApp: NSRunningApplication?
@@ -55,7 +57,14 @@ import TerminalCore
             guard let self else { return }
             content.showActivity(terminal.session.activityExplanation)
         }
-        content.onQuit = { NSApp.terminate(nil) }
+        content.onNewSession = { [weak self] in self?.newSession() }
+        terminal.onError = { [weak self] error in self?.content.showSessionError(error) }
+        terminal.onReplacementState = { [weak self] replacing in
+            guard let self else { return }
+            content.showReplacementState(replacing)
+            if !replacing { content.showSessionError(terminal.lastError) }
+        }
+        content.onQuit = { [weak self] in self?.requestQuitFromPopup() }
         content.onShortcut = { [weak self] shortcut in self?.changeShortcut(shortcut) }
         registrar.onPress = { [weak self] in self?.togglePopup() }
         do {
@@ -165,6 +174,7 @@ import TerminalCore
     }
 
     public func closePopup(restoringFocus: Bool) {
+        content.cancelConfirmation()
         cancelPresentation()
         restoreFocusOnClose = restoringFocus
         popover.performClose(nil)
@@ -215,9 +225,65 @@ import TerminalCore
         localMonitor = nil
     }
 
+    public func requestQuitFromPopup() {
+        guard !quitting, !decidingQuit, !decidingReplacement, !content.isConfirming, !terminal.isReplacing else { return }
+        let identity = terminal.session.identity
+        guard terminal.session.needsQuitConfirmation || terminal.session.needsQuitConfirmation else {
+            NSApp.terminate(nil)
+            return
+        }
+        content.showConfirmation(title: "Quit and stop terminal work?",
+            detail: "Attached commands will be stopped, including programs waiting for input. Explicitly detached work can continue.",
+            action: "Quit and Stop Work") { [weak self] approved in
+                guard let self, approved, terminal.session.identity == identity, !quitting else { return }
+                // Finish asynchronous PTY teardown before asking AppKit to exit.
+                // A nested termination loop can otherwise defer descriptor cleanup.
+                quitting = true
+                terminal.stop { [weak self] in
+                    guard let self else { return }
+                    DispatchQueue.main.async { [self] in
+                        if let terminationReply { terminationReply(true) }
+                        else { NSApp.terminate(nil) }
+                    }
+                }
+        }
+    }
+
+    public func newSession() {
+        guard !quitting, !decidingQuit, !decidingReplacement, !content.isConfirming, !terminal.isReplacing else { return }
+        decidingReplacement = true
+        defer { decidingReplacement = false }
+        let session = terminal.session
+        let identity = session.identity
+        let needsConfirmation = session.needsQuitConfirmation || session.needsQuitConfirmation
+        if needsConfirmation {
+            if let confirmNewSession {
+                let approved = confirmNewSession()
+                session.refreshActivity()
+                guard approved, session.identity == identity, !quitting else {
+                    if popover.isShown { content.focusInitialControl() }
+                    return
+                }
+            } else {
+                content.showConfirmation(title: "Start a new session?",
+                    detail: "Attached work will be stopped and any unsubmitted command discarded. Current output will not be saved. Explicitly detached work can continue.",
+                    action: "Stop Work and Start New Session") { [weak self] approved in
+                        guard let self else { return }
+                        session.refreshActivity()
+                        guard approved, session.identity == identity, !quitting, !terminal.isReplacing else { return }
+                        terminal.replaceSession()
+                }
+                return
+            }
+        }
+        guard session.identity == identity, !quitting else { return }
+        terminal.replaceSession()
+    }
+
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if quitting { return .terminateLater }
-        guard !decidingQuit else { return .terminateCancel }
+        if quitting { return terminal.session.isShutdownComplete ? .terminateNow : .terminateLater }
+        guard !decidingQuit, !decidingReplacement else { return .terminateCancel }
+        content.cancelConfirmation()
         decidingQuit = true
         defer { decidingQuit = false }
         let session = terminal.session
@@ -265,6 +331,7 @@ import TerminalCore
     public func applicationWillTerminate(_ notification: Notification) { stop() }
 
     public func stop() {
+        content.cancelConfirmation()
         terminal.stop()
         removeDismissalMonitors()
         shortcuts.stop()

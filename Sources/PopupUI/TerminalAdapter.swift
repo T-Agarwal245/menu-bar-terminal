@@ -12,6 +12,10 @@ import TerminalCore
     public private(set) var lastError: String?
     private var terminal: Terminal!
     private var stopped = false
+    public private(set) var isReplacing = false
+    public var onReplacementState: ((Bool) -> Void)?
+    /// Injection point for native launch-failure checks.
+    public var launchSession: (() throws -> Void)?
     private weak var container: NSView?
     public var onError: ((String) -> Void)?
     public static let scrollbackLimit = 2_000
@@ -30,11 +34,8 @@ import TerminalCore
         }
         session.onExit = { [weak self] _ in
             guard let self, !stopped else { return }
-            let host = container
-            detach()
-            makeTerminal()
-            if let host { attach(to: host); focus() }
-            start()
+            guard !isReplacing else { return }
+            rebuildAndStart()
         }
     }
 
@@ -55,13 +56,36 @@ import TerminalCore
     public func start() {
         guard !stopped, session.pid == 0 else { return }
         do {
-            try session.start(cols: terminal.cols, rows: terminal.rows)
+            if let launchSession { try launchSession() }
+            else { try session.start(cols: terminal.cols, rows: terminal.rows) }
             lastError = nil
         } catch {
             let message = "Could not start zsh: \(error.localizedDescription)"
             lastError = message
             onError?(message)
             terminal.feed(text: message + "\r\n")
+        }
+    }
+
+    /// Both explicit replacement and shell exit rebuild through this owner.
+    private func rebuildAndStart() {
+        let host = container
+        detach()
+        makeTerminal()
+        if let host { attach(to: host) }
+        start()
+        if host != nil { focus() }
+    }
+
+    public func replaceSession() {
+        guard !stopped, !isReplacing else { return }
+        isReplacing = true
+        onReplacementState?(true)
+        session.stop { [weak self] in
+            guard let self else { return }
+            if !stopped { rebuildAndStart() }
+            isReplacing = false
+            onReplacementState?(false)
         }
     }
 

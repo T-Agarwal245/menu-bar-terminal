@@ -138,9 +138,14 @@ import PTYSupport
     public func send(_ bytes: [UInt8], userInput: Bool = true) {
         guard master >= 0, !stopping else { return }
         // Input can launch work before its structured start event reaches us.
-        if userInput, !bytes.isEmpty, activity == .idle {
+        if userInput, !bytes.isEmpty {
+            drainActivity()
+            // A draft typed while background work runs must remain protected
+            // when the final job exits; that exit does not prove an empty prompt.
             atPrompt = false
-            setActivity(.uncertain, "Input pending; waiting for shell activity.")
+            if activity == .idle {
+                setActivity(.uncertain, "Input pending; waiting for shell activity.")
+            }
         }
         pendingInput.append(contentsOf: bytes)
         flushInput()

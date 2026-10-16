@@ -25,6 +25,19 @@ import PTYSupport
         return (session, root)
     }
 
+    func testDraftRemainsProtectedAfterBackgroundJobExit() async throws {
+        let (session, root) = try fixture()
+        defer { session.stop(); try? FileManager.default.removeItem(at: root) }
+        try await until { session.activity == .idle }
+        session.send(Array("sleep 0.5 &\n".utf8))
+        try await until { session.lastCommand?.text == "sleep 0.5 &" && session.activity == .running }
+        session.send(Array("print DRAFT_SURVIVED".utf8))
+        try await Task.sleep(for: .milliseconds(750))
+        XCTAssertTrue(session.needsQuitConfirmation, "Job exit cannot authorize discarding a typed draft")
+        session.send(Array("\n".utf8))
+        try await until { session.lastCommand?.text == "print DRAFT_SURVIVED" && session.activity == .idle }
+    }
+
     func testMetadataAndUserHooksPreserveExitStatus() async throws {
         let (session, root) = try fixture(rc: """
         precmd() { print -r -- USER_STATUS:$?; }

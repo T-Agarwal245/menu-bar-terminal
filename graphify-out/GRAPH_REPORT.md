@@ -1,16 +1,16 @@
 # Graph Report - menu_bar_terminal  (2026-10-16)
 
 ## Corpus Check
-- 111 files · ~49,663 words
+- 112 files · ~54,101 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 923 nodes · 1175 edges · 95 communities (79 shown, 16 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 81 edges (avg confidence: 0.81)
+- 970 nodes · 1273 edges · 96 communities (80 shown, 16 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 96 edges (avg confidence: 0.81)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ccc27874`
+- Built from commit: `c397a77b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -36,10 +36,11 @@
 - add-stars-and-archive-expiry/design.md
 - ADDED Requirements
 - automate-idle-session-lifecycle/design.md
+- PopupViewController
 - persist-session-transcripts/design.md
 - preserve-drafts-and-grace-period/design.md
 - prove-transcript-continuation/design.md
-- track-shell-jobs-and-ownership/design.md
+- Requirement: Normal quit confirmation
 - verify-and-package-menu-bar-terminal/design.md
 - add-archive-deletion-recovery/proposal.md
 - add-history-and-session-reopening/proposal.md
@@ -48,12 +49,12 @@
 - automate-idle-session-lifecycle/proposal.md
 - Requirement: Menu bar popup access
 - Requirement: Native popup foundation
-- Requirement: Interactive terminal input and resize
+- Requirements
 - persist-session-transcripts/proposal.md
 - preserve-drafts-and-grace-period/proposal.md
 - prove-transcript-continuation/proposal.md
-- track-shell-jobs-and-ownership/proposal.md
-- Requirement: Normal quit confirmation
+- 2026-10-16-track-shell-jobs-and-ownership/design.md
+- 2026-10-16-track-shell-jobs-and-ownership/proposal.md
 - verify-and-package-menu-bar-terminal/proposal.md
 - original-build-menu-bar-terminal/tasks.md
 - 2026-10-16-create-menu-bar-popup/design.md
@@ -86,7 +87,7 @@
 - 2026-10-16-create-menu-bar-popup/tasks.md
 - persist-session-transcripts/tasks.md
 - automate-idle-session-lifecycle/tasks.md
-- track-shell-jobs-and-ownership/tasks.md
+- 2026-10-16-track-shell-jobs-and-ownership/tasks.md
 - TerminalSession
 - check-popup.sh
 - verify-and-package-menu-bar-terminal/tasks.md
@@ -94,7 +95,7 @@
 - AGENTS.md
 - add-history-and-session-reopening/tasks.md
 - add-history-search-and-export/tasks.md
-- add-new-session-action/design.md
+- Decisions
 - preserve-drafts-and-grace-period/tasks.md
 - prove-transcript-continuation/tasks.md
 - add-new-session-action/proposal.md
@@ -103,15 +104,15 @@
 - Requirements
 - ADDED Requirements
 - Requirement: Save before New session replacement
-- ADDED Requirements
+- Requirement: Integrated popup action confirmations
 
 ## God Nodes (most connected - your core abstractions)
-1. `AppController` - 40 edges
-2. `TerminalAdapter` - 40 edges
+1. `AppController` - 43 edges
+2. `TerminalAdapter` - 43 edges
 3. `TerminalSession` - 38 edges
-4. `Shortcut` - 27 edges
-5. `runChecks()` - 18 edges
-6. `PopupViewController` - 18 edges
+4. `PopupViewController` - 31 edges
+5. `Shortcut` - 27 edges
+6. `runChecks()` - 20 edges
 7. `HotKeyRegistrar` - 14 edges
 8. `ShortcutCoordinator` - 13 edges
 9. `ShortcutRecorder` - 12 edges
@@ -122,21 +123,21 @@
   Sources/PopupChecks/main.swift → Sources/PopupUI/HotKeyRegistrar.swift
 - `runChecks()` --calls--> `Shortcut`  [INFERRED]
   Sources/PopupChecks/main.swift → Sources/TerminalCore/Shortcut.swift
+- `AppController` --calls--> `PopupViewController`  [INFERRED]
+  Sources/PopupUI/AppController.swift → Sources/PopupUI/PopupViewController.swift
 - `AppController` --calls--> `TerminalAdapter`  [INFERRED]
   Sources/PopupUI/AppController.swift → Sources/PopupUI/TerminalAdapter.swift
 - `TerminalAdapter` --calls--> `TerminalSession`  [INFERRED]
   Sources/PopupUI/TerminalAdapter.swift → Sources/TerminalCore/TerminalSession.swift
-- `TestRegistrar` --references--> `Shortcut`  [EXTRACTED]
-  Tests/TerminalCoreTests/ShortcutTests.swift → Sources/TerminalCore/Shortcut.swift
 
 ## Import Cycles
 - None detected.
 
-## Communities (95 total, 16 thin omitted)
+## Communities (96 total, 16 thin omitted)
 
 ### Community 0 - "Shortcut"
 Cohesion: 0.08
-Nodes (29): AnyObject, Codable, EventHandlerRef, EventHotKeyRef, Foundation, LocalizedError, OSType, UserDefaults (+21 more)
+Nodes (28): AnyObject, Codable, EventHandlerRef, EventHotKeyRef, Foundation, LocalizedError, OSType, UserDefaults (+20 more)
 
 ### Community 2 - "TerminalCore"
 Cohesion: 0.17
@@ -171,8 +172,8 @@ Cohesion: 0.17
 Nodes (11): ADDED Requirements, Purpose, Requirement: Durable session transcripts, Requirement: Fresh-shell continuation, Requirement: Last-command titles, Requirement: Search and output access, Scenario: Continue package maintenance, Scenario: Find a training result (+3 more)
 
 ### Community 10 - "AppController"
-Cohesion: 0.06
-Nodes (45): CoreGraphics, Never, NSApplication, NSApplicationDelegate, NSButton, NSObject, NSPopoverDelegate, NSRunningApplication (+37 more)
+Cohesion: 0.08
+Nodes (36): CoreGraphics, Never, NSApplication, NSApplicationDelegate, NSObject, NSPopoverDelegate, NSRunningApplication, NSStatusItem (+28 more)
 
 ### Community 11 - "ADDED Requirements"
 Cohesion: 0.18
@@ -214,6 +215,10 @@ Nodes (8): ADDED Requirements, Purpose, Requirement: Seven-day archive expiry, R
 Cohesion: 0.20
 Nodes (9): 1. Serialize shell events, visibility, persistence outcomes, and activation through one session owner, 2. Process shell-start and command-start events before destructive handling, 3. Hidden completion retains the shell until its terminal is opened and later dismissed idle, 4. Keep explicit exit separate from dismissal, Context, Decisions, Goals / Non-Goals, Migration Plan (+1 more)
 
+### Community 21 - "PopupViewController"
+Cohesion: 0.12
+Nodes (12): NSButton, NSViewController, PopupViewController, .isConfirming, ShortcutRecorder, .acceptsFirstResponder, Any, Bool (+4 more)
+
 ### Community 22 - "persist-session-transcripts/design.md"
 Cohesion: 0.18
 Nodes (10): 1. Use versioned SQLite metadata and full-text-search-ready text extraction with per-session append-only transcript/event chunks in Application Support, 2. Transactionally mark an archive complete after its output flush succeeds, 3. Use tombstones and retryable file cleanup because database transactions cannot atomically remove transcript files, 4. Archive explicit exit before replacing the session, Context, Decisions, Goals / Non-Goals, Migration Plan (+2 more)
@@ -226,9 +231,9 @@ Nodes (9): 1. Use additive ZLE hooks/widgets to capture BUFFER and cursor, inclu
 Cohesion: 0.22
 Nodes (8): 1. Build the proof against the pinned terminal adapter and real fresh zsh backend, using fixture chunks and size events before production archive storage, 2. Reconstruct old screen/output state offline with effects disabled and persist compatible styled chunks/checkpoints, 3. Treat adapter suitability as a gate: demonstrate virtualization, prompt separation, copy, and resize before persistence integration, Context, Decisions, Goals / Non-Goals, Migration Plan, Risks / Trade-offs
 
-### Community 25 - "track-shell-jobs-and-ownership/design.md"
-Cohesion: 0.18
-Nodes (10): 1. Use additive preexec/precmd hooks over a private structured control channel separate from terminal bytes, 2. Query jobs at meaningful events, tracking foreground/background ownership rather than polling by process name, 3. Match normal macOS Terminal shutdown semantics and respect explicit detachment, 4. Route every normal quit request through one confirmation gate, Context, Decisions, Dismissal and immediate successor, Goals / Non-Goals (+2 more)
+### Community 25 - "Requirement: Normal quit confirmation"
+Cohesion: 0.12
+Nodes (16): ADDED Requirements, Requirement: Application quit, Requirement: Command metadata and uncertain state, Requirement: Normal quit confirmation, Requirement: Structured shell activity, Scenario: Activity changes before idle shutdown, Scenario: Backgrounding alone, Scenario: Cancel quitting (+8 more)
 
 ### Community 26 - "verify-and-package-menu-bar-terminal/design.md"
 Cohesion: 0.22
@@ -262,9 +267,9 @@ Nodes (14): menu-bar-interface Specification, Purpose, Requirement: Configurable
 Cohesion: 0.22
 Nodes (8): ADDED Requirements, Purpose, Requirement: Configurable popup shortcut, Requirement: Native popup foundation, Scenario: Activate immediately after launch, Scenario: Open from another application, Scenario: Toggle placeholder popup, Scenario: Use saved shortcut
 
-### Community 34 - "Requirement: Interactive terminal input and resize"
-Cohesion: 0.15
-Nodes (12): Purpose, Requirement: Interactive terminal input and resize, Requirement: Replace an explicitly exited session, Requirement: User zsh configuration, Requirements, Scenario: Exit a nested shell, Scenario: Exit the session shell, Scenario: Interact across dismissal (+4 more)
+### Community 34 - "Requirements"
+Cohesion: 0.07
+Nodes (27): Purpose, Requirement: Application quit, Requirement: Command metadata and uncertain state, Requirement: Interactive terminal input and resize, Requirement: Normal quit confirmation, Requirement: Replace an explicitly exited session, Requirement: Structured shell activity, Requirement: User zsh configuration (+19 more)
 
 ### Community 35 - "persist-session-transcripts/proposal.md"
 Cohesion: 0.25
@@ -278,13 +283,13 @@ Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilit
 Cohesion: 0.25
 Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilities, New Capabilities, What Changes, Why
 
-### Community 38 - "track-shell-jobs-and-ownership/proposal.md"
+### Community 38 - "2026-10-16-track-shell-jobs-and-ownership/design.md"
+Cohesion: 0.18
+Nodes (10): 1. Use additive preexec/precmd hooks over a private structured control channel separate from terminal bytes, 2. Query jobs at meaningful events, tracking foreground/background ownership rather than polling by process name, 3. Match normal macOS Terminal shutdown semantics and respect explicit detachment, 4. Route every normal quit request through one confirmation gate, Context, Decisions, Dismissal and immediate successor, Goals / Non-Goals (+2 more)
+
+### Community 39 - "2026-10-16-track-shell-jobs-and-ownership/proposal.md"
 Cohesion: 0.25
 Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilities, New Capabilities, What Changes, Why
-
-### Community 39 - "Requirement: Normal quit confirmation"
-Cohesion: 0.12
-Nodes (15): ADDED Requirements, Requirement: Application quit, Requirement: Command metadata and uncertain state, Requirement: Normal quit confirmation, Requirement: Structured shell activity, Scenario: Activity changes before idle shutdown, Scenario: Backgrounding alone, Scenario: Cancel quitting (+7 more)
 
 ### Community 40 - "verify-and-package-menu-bar-terminal/proposal.md"
 Cohesion: 0.25
@@ -379,8 +384,8 @@ Cohesion: 0.33
 Nodes (6): Design decisions carried forward, How to use the series, Menu bar terminal implementation roadmap, Ordered changes, Original requirement coverage, Original task coverage
 
 ### Community 71 - "Popup foundation verification"
-Cohesion: 0.07
-Nodes (23): Menu Bar Terminal — Kanban, Status guide, Automated verification, Build and compatibility, Direct UI inspection and limits, Empty-app idle baseline, Popup foundation verification, Re-verification after startup fixes (+15 more)
+Cohesion: 0.05
+Nodes (29): Menu Bar Terminal — Kanban, Status guide, Behavior and implementation, Evidence, Inline confirmation follow-up, New session verification, Pre-storage boundary, Automated verification (+21 more)
 
 ### Community 73 - "2026-10-16-create-menu-bar-popup/proposal.md"
 Cohesion: 0.25
@@ -388,23 +393,23 @@ Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilit
 
 ### Community 78 - "TerminalSession"
 Cohesion: 0.07
-Nodes (38): DispatchSourceProcess, DispatchSourceRead, DispatchSourceWrite, DispatchWorkItem, Duration, Equatable, Sendable, CommandRecord (+30 more)
+Nodes (39): DispatchSourceProcess, DispatchSourceRead, DispatchSourceWrite, DispatchWorkItem, Duration, Equatable, Sendable, CommandRecord (+31 more)
 
 ### Community 81 - "PTYSupport.c"
 Cohesion: 0.44
 Nodes (8): pid_t, terminal_hangup_paused_job(), terminal_process_alive(), terminal_process_identity(), terminal_process_stopped(), terminal_same_session(), terminal_shutdown(), terminal_spawn()
 
-### Community 85 - "add-new-session-action/design.md"
-Cohesion: 0.20
-Nodes (9): Confirm potentially destructive replacement, Context, Decisions, Goals / Non-Goals, Migration Plan, Reuse terminal shutdown semantics, Risks / Trade-offs, Stage archival with transcript persistence (+1 more)
+### Community 85 - "Decisions"
+Cohesion: 0.18
+Nodes (10): Confirm potentially destructive replacement, Context, Decisions, Goals / Non-Goals, Integrate popup confirmations into the popup UI, Migration Plan, Reuse terminal shutdown semantics, Risks / Trade-offs (+2 more)
 
 ### Community 89 - "add-new-session-action/proposal.md"
 Cohesion: 0.25
 Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilities, New Capabilities, What Changes, Why
 
 ### Community 90 - "Requirement: Explicit new session replacement"
-Cohesion: 0.25
-Nodes (7): ADDED Requirements, Requirement: Explicit new session replacement, Scenario: Cancel replacement, Scenario: Confirm replacement of running work, Scenario: Hide active work, Scenario: Replace idle session, Scenario: Uncertain activity
+Cohesion: 0.18
+Nodes (10): ADDED Requirements, Requirement: Explicit new session replacement, Scenario: Cancel replacement, Scenario: Cancel replacement with an unsubmitted draft, Scenario: Confirm replacement of running work, Scenario: Confirm replacement with an unsubmitted draft, Scenario: Hide active work, Scenario: Replace idle session (+2 more)
 
 ### Community 91 - "2026-10-16-embed-interactive-terminal/proposal.md"
 Cohesion: 0.25
@@ -422,21 +427,21 @@ Nodes (6): ADDED Requirements, Purpose, Requirement: Hidden output draining, Req
 Cohesion: 0.29
 Nodes (6): ADDED Requirements, Requirement: Save before New session replacement, Scenario: Final archival failure, Scenario: Save confirmed active session, Scenario: Save idle session, Scenario: Storage failure
 
-### Community 95 - "ADDED Requirements"
-Cohesion: 0.50
-Nodes (3): ADDED Requirements, Requirement: New session control, Scenario: Start fresh from the popup
+### Community 95 - "Requirement: Integrated popup action confirmations"
+Cohesion: 0.25
+Nodes (7): ADDED Requirements, Requirement: Integrated popup action confirmations, Requirement: New session control, Scenario: Cancel inline New session, Scenario: Confirm popup Quit, Scenario: Quit using Command–Q, Scenario: Start fresh from the popup
 
 ## Knowledge Gaps
-- **412 isolated node(s):** `PackageDescription`, `CoreGraphics`, `.acceptsFirstResponder`, `SwiftTerm`, `.displayText` (+407 more)
+- **437 isolated node(s):** `PackageDescription`, `CoreGraphics`, `.acceptsFirstResponder`, `.isConfirming`, `SwiftTerm` (+432 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `TerminalAdapter` connect `TerminalAdapter` to `AppController`, `TerminalCore`, `TerminalSession`?**
+- **Why does `TerminalAdapter` connect `TerminalAdapter` to `AppController`, `TerminalCore`, `PopupViewController`, `TerminalSession`?**
   _High betweenness centrality (0.036) - this node is a cross-community bridge._
-- **Why does `AppController` connect `AppController` to `Shortcut`, `TerminalCore`, `TerminalAdapter`?**
+- **Why does `AppController` connect `AppController` to `Shortcut`, `TerminalCore`, `TerminalAdapter`, `PopupViewController`?**
   _High betweenness centrality (0.027) - this node is a cross-community bridge._
 - **Why does `TerminalSession` connect `TerminalSession` to `TerminalCore`, `TerminalAdapter`?**
   _High betweenness centrality (0.026) - this node is a cross-community bridge._
@@ -446,5 +451,5 @@ _Questions this graph is uniquely positioned to answer:_
   _`TerminalAdapter` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 3 inferred relationships involving `TerminalSession` (e.g. with `TerminalAdapter` and `.testHomeStartupAndRepeatedShutdownReapsShellAndForegroundJob()`) actually correct?**
   _`TerminalSession` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 10 inferred relationships involving `runChecks()` (e.g. with `.changeShortcut()` and `.closePopup()`) actually correct?**
-  _`runChecks()` has 10 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `PackageDescription`, `CoreGraphics`, `.acceptsFirstResponder` to the rest of the system?**
+  _437 weakly-connected nodes found - possible documentation gaps or missing edges._

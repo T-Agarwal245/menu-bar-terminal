@@ -58,11 +58,11 @@ After any required quit confirmation, explicitly quitting the app SHALL close it
 - **THEN** it remains subject to normal terminal/shell hangup behavior when the app quits
 
 ### Requirement: Normal quit confirmation
-All normal quit entry points, including Cmd–Q, the application menu, and the popup Quit control, SHALL request confirmation before closing a session with active, starting, or uncertain work. Active work SHALL include processes waiting for input and attached background or suspended jobs. Confirmation SHALL be visible and unobscured above an open terminal popup, and cancellation SHALL restore terminal focus when the popup remains open. Reliably idle sessions SHALL quit without confirmation. Cancellation SHALL preserve the app, session, output, and work. The app SHALL NOT begin shutdown before required approval, and newly active or uncertain work SHALL NOT bypass confirmation through a stale idle classification. Force Quit and abrupt termination are outside this orderly shutdown guarantee; complete process cleanup SHALL NOT be promised for those paths.
+All normal quit entry points, including Cmd–Q, the application menu, and the popup Quit control, SHALL request confirmation before closing a session with active, starting, or uncertain work. Active work SHALL include processes waiting for input and attached background or suspended jobs. Confirmation from the popup Quit control SHALL be integrated into the popup UI; Command–Q and application-menu Quit SHALL use a native dialog visible and unobscured above an open terminal popup, and cancellation SHALL restore terminal focus when the popup remains open. Reliably idle sessions SHALL quit without confirmation. Cancellation SHALL preserve the app, session, output, and work. The app SHALL NOT begin shutdown before required approval, and newly active or uncertain work SHALL NOT bypass confirmation through a stale idle classification. Force Quit and abrupt termination are outside this orderly shutdown guarantee; complete process cleanup SHALL NOT be promised for those paths.
 
 #### Scenario: Quit shortcut with active work
 - **WHEN** the user presses Cmd–Q while a command is running or waiting for input
-- **THEN** the same confirmation used by the menu and popup Quit actions appears before any work is stopped
+- **THEN** a native confirmation dialog appears before any work is stopped
 - **AND** confirmation proceeds with normal terminal shutdown
 
 #### Scenario: Cancel quitting
@@ -71,7 +71,7 @@ All normal quit entry points, including Cmd–Q, the application menu, and the p
 
 #### Scenario: Confirm quitting from an open popup
 - **WHEN** the user requests normal quit while the terminal popup is open and work is active
-- **THEN** the confirmation dialog appears in front of the terminal popup with usable controls
+- **THEN** popup Quit shows confirmation inside the popup, while Command–Q and application-menu Quit show a native dialog in front of it with usable controls
 - **WHEN** the user cancels
 - **THEN** the popup, original session, and work remain intact, and terminal focus is restored
 
