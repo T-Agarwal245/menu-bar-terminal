@@ -1,0 +1,31 @@
+## Why
+
+The popup exists but cannot run commands. Add the smallest usable terminal without automatic session disposal.
+
+## What Changes
+
+- The popup runs interactive zsh, survives hiding, drains noisy output, and shuts down its directly owned session on quit.
+- Complete only the requirements and tasks in this change; later roadmap features remain deferred.
+
+## Dependencies and completion
+
+Sequence: **02 of 12**. Implement and archive prerequisites first: `create-menu-bar-popup`
+
+Completion demonstration: The popup runs interactive zsh, survives hiding, drains noisy output, and shuts down its directly owned session on quit.
+
+See [the series roadmap](../../../docs/planning/README.md) for ordering and original-scope coverage. Dependencies are documented here; OpenSpec artifact readiness does not enforce cross-change ordering.
+
+## Capabilities
+
+### New Capabilities
+
+- `resource-management`: Introduce the requirements scoped to this increment.
+- `terminal-session-lifecycle`: Introduce the requirements scoped to this increment.
+
+### Modified Capabilities
+
+- `menu-bar-interface`: Extend the capability supplied by earlier changes with the requirements in this delta.
+
+## Impact
+
+Planning only at present. Implementation affects the local native macOS app, tests, and build/run documentation. The repository currently has no application code or durable main specs; later capabilities assume earlier changes have been implemented and archived in sequence. Reconcile later deltas with the resulting main specs before applying them. Preserve kitty and user shell configuration.

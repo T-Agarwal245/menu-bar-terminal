@@ -1,0 +1,118 @@
+# Menu bar terminal implementation roadmap
+
+The former `build-menu-bar-terminal` change has been superseded by the ordered changes below. The popup foundation is implemented, verified, and archived; all later increments remain planned. Its original proposal, design, specs, metadata, and tasks are preserved unchanged in [the reference folder](original-build-menu-bar-terminal/proposal.md). This reference is not an active OpenSpec change and has not been archived or merged into main specs.
+
+## How to use the series
+
+`create-menu-bar-popup` is complete and archived. Continue one change at a time, beginning with `embed-interactive-terminal`. Verify and archive each prerequisite before starting its successor. All planning artifacts exist, but artifact readiness is not dependency readiness: OpenSpec does not enforce these cross-change dependencies. Each successor assumes the previous increments have landed; reconcile its delta with the resulting main specs and actual implementation before applying. Later changes may be revised after the adapter/process feasibility results. Strict validation currently reports an informational archive-target note for the draft change because its MODIFIED requirements target a capability that earlier increments have not created yet. The sequence has been checked to ensure those targets exist by that point; do not archive it ahead of its prerequisites.
+
+Early increments intentionally expose less behavior: the first popup is a placeholder, the first terminal retains its shell when hidden, draft switching remains blocked until draft capture, and recovery appears only after retention. These are intermediate development milestones, not the full product contract. Resource and correctness checks belong in each increment; the final change verifies combined behavior.
+
+## Ordered changes
+
+| Order | Change | Completion demonstration | Depends on | Tasks |
+| --- | --- | --- | --- | --- |
+| 01 | [create-menu-bar-popup](../../openspec/changes/archive/2026-10-16-create-menu-bar-popup/proposal.md) | A locally built accessory app opens an anchored placeholder popup from its icon or configurable shortcut, accepts focus, and dismisses on outside click. | None | 5 |
+| 02 | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) | The popup runs interactive zsh, survives hiding, drains noisy output, and shuts down its directly owned session on quit. | create-menu-bar-popup | 5 |
+| 03 | [track-shell-jobs-and-ownership](../../openspec/changes/track-shell-jobs-and-ownership/proposal.md) | Commands, exit results, directories, and uncertain job state are observable, and quit stops verified owned descendants without touching unrelated terminals. | embed-interactive-terminal | 5 |
+| 04 | [prove-transcript-continuation](../../openspec/changes/prove-transcript-continuation/proposal.md) | A reproducible adapter harness shows styled historical chunks and a fresh interactive prompt in one scrollable surface, including large-history selection and safe controls. | track-shell-jobs-and-ownership | 5 |
+| 05 | [persist-session-transcripts](../../openspec/changes/persist-session-transcripts/proposal.md) | Commands, output, directory, result, and recovery metadata survive restart; failed archival retains the live session. | prove-transcript-continuation | 6 |
+| 06 | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) | A paginated history list and Reopen last reopen saved output above a fresh prompt in its directory, extending the same logical session. | persist-session-transcripts | 5 |
+| 07 | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) | Safely idle work archives on dismissal, active work survives, Keep idle retains sessions, and hidden completion stays unread until its terminal is opened. | add-history-and-session-reopening | 5 |
+| 08 | [preserve-drafts-and-grace-period](../../openspec/changes/preserve-drafts-and-grace-period/proposal.md) | Hidden drafts retain the shell for five minutes, then archive text/cursor; reopening restores editable input without executing it. | automate-idle-session-lifecycle | 5 |
+| 09 | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) | Unstarred archives expire after seven days, stars persist and protect deletion, and unstar resets a full week. | preserve-drafts-and-grace-period | 6 |
+| 10 | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) | Individual delete offers 30-minute recovery, Recently deleted supports restore/purge, and bulk deletion defaults to permanent while sparing stars. | add-stars-and-archive-expiry | 5 |
+| 11 | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) | Command/output searches find eligible archives; same-size details show retention, and selected or complete output can be copied or exported without a shell. | add-archive-deletion-recovery | 5 |
+| 12 | [verify-and-package-menu-bar-terminal](../../openspec/changes/verify-and-package-menu-bar-terminal/proposal.md) | A clean-build local app bundle and run documentation accompany recorded lifecycle, retention, and resource acceptance evidence. | add-history-search-and-export | 5 |
+
+## Original requirement coverage
+
+Every original requirement is retained verbatim in exactly one successor delta. Additional incremental contracts describe behavior before the full requirement is introduced. Two temporary guard requirements are explicitly MODIFIED by the draft change. Capability names are reused across the series; only the first change introducing each capability supplies its Purpose.
+
+| Original capability | Original requirement | Successor change |
+| --- | --- | --- |
+| `archive-retention` | Seven-day archive expiry | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `archive-retention` | Star and unstar deadline reset | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `archive-retention` | Starred deletion protection | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `archive-retention` | Recoverable individual deletion | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
+| `archive-retention` | Recently deleted section | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
+| `archive-retention` | Bulk archive deletion | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
+| `menu-bar-interface` | Menu bar popup access | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) |
+| `menu-bar-interface` | Terminal layout and session controls | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `menu-bar-interface` | Recent archive and in-place history navigation | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) |
+| `menu-bar-interface` | Status and unread completion | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
+| `menu-bar-interface` | Expanded archive details | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
+| `resource-management` | No per-archive running work | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) |
+| `resource-management` | Bounded output handling | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
+| `resource-management` | Consolidated deadlines and event-driven activity | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `resource-management` | Measured idle efficiency | [verify-and-package-menu-bar-terminal](../../openspec/changes/verify-and-package-menu-bar-terminal/proposal.md) |
+| `session-history` | Durable session transcripts | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `session-history` | Fresh-shell continuation | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) |
+| `session-history` | Last-command titles | [add-history-and-session-reopening](../../openspec/changes/add-history-and-session-reopening/proposal.md) |
+| `session-history` | Search and output access | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
+| `terminal-session-lifecycle` | User zsh configuration | [embed-interactive-terminal](../../openspec/changes/embed-interactive-terminal/proposal.md) |
+| `terminal-session-lifecycle` | Idle dismissal | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
+| `terminal-session-lifecycle` | Hidden command lifetime | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
+| `terminal-session-lifecycle` | Keep idle | [automate-idle-session-lifecycle](../../openspec/changes/automate-idle-session-lifecycle/proposal.md) |
+| `terminal-session-lifecycle` | Draft grace period and restoration | [preserve-drafts-and-grace-period](../../openspec/changes/preserve-drafts-and-grace-period/proposal.md) |
+| `terminal-session-lifecycle` | Archive switching safety | [preserve-drafts-and-grace-period](../../openspec/changes/preserve-drafts-and-grace-period/proposal.md) |
+| `terminal-session-lifecycle` | Close without saving | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `terminal-session-lifecycle` | Application quit | [track-shell-jobs-and-ownership](../../openspec/changes/track-shell-jobs-and-ownership/proposal.md) |
+
+## Original task coverage
+
+The original task checklist bundled multiple behaviors per checkbox. These references show where those responsibilities now live; successor task IDs are local to each change.
+
+| Original task | Successor changes |
+| --- | --- |
+| 1.1 | `create-menu-bar-popup` |
+| 1.2 | `prove-transcript-continuation` |
+| 1.3 | `embed-interactive-terminal` |
+| 1.4 | `track-shell-jobs-and-ownership` |
+| 2.1 | `embed-interactive-terminal` |
+| 2.2 | `track-shell-jobs-and-ownership` |
+| 2.3 | `preserve-drafts-and-grace-period` |
+| 2.4 | `automate-idle-session-lifecycle` |
+| 2.5 | `preserve-drafts-and-grace-period` |
+| 2.6 | `add-history-and-session-reopening`, `preserve-drafts-and-grace-period` |
+| 2.7 | `track-shell-jobs-and-ownership`, `persist-session-transcripts`, `add-stars-and-archive-expiry` |
+| 3.1 | `persist-session-transcripts` |
+| 3.2 | `prove-transcript-continuation`, `persist-session-transcripts`, `add-history-search-and-export` |
+| 3.3 | `prove-transcript-continuation` |
+| 3.4 | `add-history-and-session-reopening`, `preserve-drafts-and-grace-period` |
+| 3.5 | `add-history-and-session-reopening` |
+| 3.6 | `persist-session-transcripts` |
+| 4.1 | `add-stars-and-archive-expiry` |
+| 4.2 | `add-stars-and-archive-expiry` |
+| 4.3 | `add-archive-deletion-recovery` |
+| 4.4 | `add-stars-and-archive-expiry` |
+| 4.5 | `add-archive-deletion-recovery` |
+| 4.6 | `add-archive-deletion-recovery` |
+| 5.1 | `create-menu-bar-popup`, `embed-interactive-terminal` |
+| 5.2 | `automate-idle-session-lifecycle`, `add-stars-and-archive-expiry` |
+| 5.3 | `automate-idle-session-lifecycle` |
+| 5.4 | `add-history-and-session-reopening` |
+| 5.5 | `add-history-and-session-reopening`, `add-history-search-and-export` |
+| 5.6 | `add-archive-deletion-recovery` |
+| 5.7 | `add-history-search-and-export` |
+| 6.1 | `automate-idle-session-lifecycle`, `verify-and-package-menu-bar-terminal` |
+| 6.2 | `add-archive-deletion-recovery`, `verify-and-package-menu-bar-terminal` |
+| 6.3 | `verify-and-package-menu-bar-terminal` |
+| 6.4 | `embed-interactive-terminal`, `add-history-search-and-export`, `verify-and-package-menu-bar-terminal` |
+| 6.5 | `verify-and-package-menu-bar-terminal` |
+
+## Design decisions carried forward
+
+- Native Swift/AppKit accessory app; isolated pinned SwiftTerm adapter and native PTY.
+- One live session owner independent of popup visibility; no persistent helper.
+- App-scoped zsh/ZLE integration preserves startup files, status, and hooks. Unknown integration retains work.
+- Verified process ownership includes background/suspended/detached descendants; unrelated terminals are untouched.
+- Old output is parsed offline with effects suppressed, then shown above a real fresh prompt; no historical command execution.
+- Same logical session ID across continuations; drafts restore text/cursor without Enter.
+- Versioned SQLite metadata, full-text search, append-only transcript chunks/checkpoints, user-only local storage.
+- Durable archival before termination, interrupted-work recovery, and retryable cleanup.
+- Shared deadline scheduling for drafts, archive expiry, and recovery; launch/wake reconciliation.
+- Seven-day retention, permanent stars, fresh week on unstar, 30-minute manual recovery with remaining retention paused.
+- Event-driven hidden operation, bounded buffers, paginated history, and measured resource use without an invented numeric budget.
+
+The split preserved every original requirement. Current implementation progress is tracked in the per-change checklists and Kanban board; main specs are updated only through archival.

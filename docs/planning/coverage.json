@@ -1,0 +1,175 @@
+{
+  "original_requirement_owners": {
+    "Menu bar popup access": "embed-interactive-terminal",
+    "User zsh configuration": "embed-interactive-terminal",
+    "No per-archive running work": "embed-interactive-terminal",
+    "Application quit": "track-shell-jobs-and-ownership",
+    "Recent archive and in-place history navigation": "add-history-and-session-reopening",
+    "Fresh-shell continuation": "add-history-and-session-reopening",
+    "Last-command titles": "add-history-and-session-reopening",
+    "Idle dismissal": "automate-idle-session-lifecycle",
+    "Hidden command lifetime": "automate-idle-session-lifecycle",
+    "Keep idle": "automate-idle-session-lifecycle",
+    "Status and unread completion": "automate-idle-session-lifecycle",
+    "Draft grace period and restoration": "preserve-drafts-and-grace-period",
+    "Archive switching safety": "preserve-drafts-and-grace-period",
+    "Seven-day archive expiry": "add-stars-and-archive-expiry",
+    "Star and unstar deadline reset": "add-stars-and-archive-expiry",
+    "Starred deletion protection": "add-stars-and-archive-expiry",
+    "Terminal layout and session controls": "add-stars-and-archive-expiry",
+    "Close without saving": "add-stars-and-archive-expiry",
+    "Durable session transcripts": "add-stars-and-archive-expiry",
+    "Consolidated deadlines and event-driven activity": "add-stars-and-archive-expiry",
+    "Recoverable individual deletion": "add-archive-deletion-recovery",
+    "Recently deleted section": "add-archive-deletion-recovery",
+    "Bulk archive deletion": "add-archive-deletion-recovery",
+    "Search and output access": "add-history-search-and-export",
+    "Expanded archive details": "add-history-search-and-export",
+    "Bounded output handling": "add-history-search-and-export",
+    "Measured idle efficiency": "verify-and-package-menu-bar-terminal"
+  },
+  "sequence": [
+    {
+      "name": "create-menu-bar-popup",
+      "depends_on": [],
+      "original_tasks": [
+        "1.1",
+        "5.1"
+      ]
+    },
+    {
+      "name": "embed-interactive-terminal",
+      "depends_on": [
+        "create-menu-bar-popup"
+      ],
+      "original_tasks": [
+        "1.3",
+        "2.1",
+        "5.1",
+        "6.4"
+      ]
+    },
+    {
+      "name": "track-shell-jobs-and-ownership",
+      "depends_on": [
+        "embed-interactive-terminal"
+      ],
+      "original_tasks": [
+        "1.4",
+        "2.2",
+        "2.7"
+      ]
+    },
+    {
+      "name": "prove-transcript-continuation",
+      "depends_on": [
+        "track-shell-jobs-and-ownership"
+      ],
+      "original_tasks": [
+        "1.2",
+        "3.3",
+        "3.2"
+      ]
+    },
+    {
+      "name": "persist-session-transcripts",
+      "depends_on": [
+        "prove-transcript-continuation"
+      ],
+      "original_tasks": [
+        "3.1",
+        "3.2",
+        "3.6",
+        "2.7"
+      ]
+    },
+    {
+      "name": "add-history-and-session-reopening",
+      "depends_on": [
+        "persist-session-transcripts"
+      ],
+      "original_tasks": [
+        "2.6",
+        "3.4",
+        "3.5",
+        "5.4",
+        "5.5"
+      ]
+    },
+    {
+      "name": "automate-idle-session-lifecycle",
+      "depends_on": [
+        "add-history-and-session-reopening"
+      ],
+      "original_tasks": [
+        "2.4",
+        "5.2",
+        "5.3",
+        "6.1"
+      ]
+    },
+    {
+      "name": "preserve-drafts-and-grace-period",
+      "depends_on": [
+        "automate-idle-session-lifecycle"
+      ],
+      "original_tasks": [
+        "2.3",
+        "2.5",
+        "2.6",
+        "3.4"
+      ]
+    },
+    {
+      "name": "add-stars-and-archive-expiry",
+      "depends_on": [
+        "preserve-drafts-and-grace-period"
+      ],
+      "original_tasks": [
+        "4.1",
+        "4.2",
+        "4.4",
+        "2.7",
+        "5.2"
+      ]
+    },
+    {
+      "name": "add-archive-deletion-recovery",
+      "depends_on": [
+        "add-stars-and-archive-expiry"
+      ],
+      "original_tasks": [
+        "4.3",
+        "4.5",
+        "4.6",
+        "5.6",
+        "6.2"
+      ]
+    },
+    {
+      "name": "add-history-search-and-export",
+      "depends_on": [
+        "add-archive-deletion-recovery"
+      ],
+      "original_tasks": [
+        "5.5",
+        "5.7",
+        "3.2",
+        "6.4"
+      ]
+    },
+    {
+      "name": "verify-and-package-menu-bar-terminal",
+      "depends_on": [
+        "add-history-search-and-export"
+      ],
+      "original_tasks": [
+        "6.1",
+        "6.2",
+        "6.3",
+        "6.4",
+        "6.5"
+      ]
+    }
+  ]
+}

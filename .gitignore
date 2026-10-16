@@ -32,6 +32,14 @@ $RECYCLE.BIN/
 build/
 dist/
 
+# Graphify cache & environment-specific artifacts
+graphify-out/cache/
+graphify-out/.graphify_root
+graphify-out/*.sig
+
+# Graphify visual export (generate and view locally with `open graphify-out/graph.html`)
+graphify-out/graph.html
+
 # Swift and Xcode
 .build/
 .swiftpm/

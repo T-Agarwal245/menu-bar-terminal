@@ -1,0 +1,44 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:menu_bar_terminal}",
+            "name": "Debug MenuBarTerminal",
+            "target": "MenuBarTerminal",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug MenuBarTerminal"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:menu_bar_terminal}",
+            "name": "Release MenuBarTerminal",
+            "target": "MenuBarTerminal",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release MenuBarTerminal"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:menu_bar_terminal}",
+            "name": "Debug PopupChecks",
+            "target": "PopupChecks",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug PopupChecks"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:menu_bar_terminal}",
+            "name": "Release PopupChecks",
+            "target": "PopupChecks",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release PopupChecks"
+        }
+    ]
+}

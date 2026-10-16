@@ -1,0 +1,626 @@
+{
+  "Package.swift": {
+    "mtime": 1792167546.9521291,
+    "seen": 1792167655.863482,
+    "ast_hash": "023069340215c0798ea0637dee74fdf6",
+    "semantic_hash": ""
+  },
+  "Sources/MenuBarTerminal/main.swift": {
+    "mtime": 1792169348.2693667,
+    "seen": 1792169641.984368,
+    "ast_hash": "1da88cb1139b802c7e18cd840dd85290",
+    "semantic_hash": ""
+  },
+  "Sources/PopupChecks/main.swift": {
+    "mtime": 1792169097.9449632,
+    "seen": 1792169152.679064,
+    "ast_hash": "48dd008b3ef772415dbca6f698096b82",
+    "semantic_hash": ""
+  },
+  "Sources/PopupUI/AppController.swift": {
+    "mtime": 1792169462.8658578,
+    "seen": 1792169641.984406,
+    "ast_hash": "a8ecd49592d456eafd612cf7e73c67aa",
+    "semantic_hash": ""
+  },
+  "Sources/PopupUI/HotKeyRegistrar.swift": {
+    "mtime": 1792167587.8206432,
+    "seen": 1792167655.863488,
+    "ast_hash": "b66141623b3a8867b09f630f48f46fcf",
+    "semantic_hash": ""
+  },
+  "Sources/PopupUI/PopupViewController.swift": {
+    "mtime": 1792167587.8203063,
+    "seen": 1792167655.863489,
+    "ast_hash": "eb7032d9a056f12693e8c25997e91463",
+    "semantic_hash": ""
+  },
+  "Sources/TerminalCore/Shortcut.swift": {
+    "mtime": 1792167546.954823,
+    "seen": 1792167655.863489,
+    "ast_hash": "28a55186798d2159533671ddd67d4d90",
+    "semantic_hash": ""
+  },
+  "Tests/TerminalCoreTests/ShortcutTests.swift": {
+    "mtime": 1792167546.9801772,
+    "seen": 1792167655.86349,
+    "ast_hash": "f680559ca0767609866afe52c21ac64b",
+    "semantic_hash": ""
+  },
+  "scripts/build-app.sh": {
+    "mtime": 1792167672.829957,
+    "seen": 1792168584.357097,
+    "ast_hash": "ac74c55c2a2a6be72e468c8d233ceb47",
+    "semantic_hash": ""
+  },
+  "scripts/measure-idle.c": {
+    "mtime": 1792167637.0577114,
+    "seen": 1792167655.863491,
+    "ast_hash": "3b83ffa65d383651f60dd0164db85a70",
+    "semantic_hash": ""
+  },
+  ".agents/skills/openspec-apply-change/SKILL.md": {
+    "mtime": 1792160190.234884,
+    "seen": 1792167655.863491,
+    "ast_hash": "8acdd6572d9283e0121198faa85f1a4c",
+    "semantic_hash": ""
+  },
+  ".agents/skills/openspec-archive-change/SKILL.md": {
+    "mtime": 1792160190.237063,
+    "seen": 1792167655.863492,
+    "ast_hash": "27b070ddd90e6e65e4bb0a544005c9f3",
+    "semantic_hash": ""
+  },
+  ".agents/skills/openspec-explore/SKILL.md": {
+    "mtime": 1792160190.2344096,
+    "seen": 1792167655.863492,
+    "ast_hash": "1e132d757e091b575658f8c96a747f73",
+    "semantic_hash": ""
+  },
+  ".agents/skills/openspec-propose/SKILL.md": {
+    "mtime": 1792160190.2373874,
+    "seen": 1792167655.8634932,
+    "ast_hash": "dbc982aedd2a2ad0dba2801834e191f2",
+    "semantic_hash": ""
+  },
+  ".agents/skills/openspec-sync-specs/SKILL.md": {
+    "mtime": 1792160190.2365334,
+    "seen": 1792167655.8634932,
+    "ast_hash": "46d3debf6b0499ab50c8034e3ccbdd21",
+    "semantic_hash": ""
+  },
+  ".agents/skills/openspec-update-change/SKILL.md": {
+    "mtime": 1792160190.235871,
+    "seen": 1792167655.863494,
+    "ast_hash": "806d39b001ec32017d356caa349ff476",
+    "semantic_hash": ""
+  },
+  "KANBAN.md": {
+    "mtime": 1792170096.6424723,
+    "seen": 1792170112.460763,
+    "ast_hash": "898df8ad6cb5ec31fda9e1c355c428bf",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1792169640.8687286,
+    "seen": 1792169641.984891,
+    "ast_hash": "90b39e1f7a482a1053bdc6a462f893c9",
+    "semantic_hash": ""
+  },
+  "docs/planning/README.md": {
+    "mtime": 1792170096.6426134,
+    "seen": 1792170112.4607842,
+    "ast_hash": "aa2cd1e1c0aba52652830e50d8ba7b90",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/.openspec.yaml": {
+    "mtime": 1792164810.5266404,
+    "seen": 1792167655.8634958,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/design.md": {
+    "mtime": 1792165002.550405,
+    "seen": 1792167655.863497,
+    "ast_hash": "8907997d5c3f4c8aa01d733670f0692e",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/proposal.md": {
+    "mtime": 1792164831.0493975,
+    "seen": 1792167655.863497,
+    "ast_hash": "cacfd6855e9bc0b9142bfe385f73a5d1",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/specs/archive-retention/spec.md": {
+    "mtime": 1792164921.4866974,
+    "seen": 1792167655.863498,
+    "ast_hash": "6f5305a270fcc44563e05bdc4d6f7cb9",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792164921.226821,
+    "seen": 1792167655.863498,
+    "ast_hash": "c1a351931193d3f21ef217867672e9c6",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/specs/resource-management/spec.md": {
+    "mtime": 1792164921.5805728,
+    "seen": 1792167655.863499,
+    "ast_hash": "1869e8b4f43a71e661d0088c34ae3b15",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/specs/session-history/spec.md": {
+    "mtime": 1792164921.3973272,
+    "seen": 1792167655.863499,
+    "ast_hash": "0773af9d191bf0f88b4259dd0fb5481a",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792164921.3103266,
+    "seen": 1792167655.8635,
+    "ast_hash": "a0577ddb387f53939d36e5a2358b2610",
+    "semantic_hash": ""
+  },
+  "docs/planning/original-build-menu-bar-terminal/tasks.md": {
+    "mtime": 1792165047.6547358,
+    "seen": 1792167655.8635,
+    "ast_hash": "daecdb788189b5cc01e7ab15bb20b00e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-archive-deletion-recovery/.openspec.yaml": {
+    "mtime": 1792167008.5465426,
+    "seen": 1792167655.863501,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-archive-deletion-recovery/design.md": {
+    "mtime": 1792167010.0649714,
+    "seen": 1792167655.863501,
+    "ast_hash": "5bbf328b6c392098ceeed27666d2d100",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-archive-deletion-recovery/proposal.md": {
+    "mtime": 1792167009.0624716,
+    "seen": 1792167655.863502,
+    "ast_hash": "8cff504a783c260ced8c61ddae1babf1",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-archive-deletion-recovery/specs/archive-retention/spec.md": {
+    "mtime": 1792167009.562862,
+    "seen": 1792167655.863502,
+    "ast_hash": "bbaf719558fd3d4cd1883717ceaa4c64",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-archive-deletion-recovery/tasks.md": {
+    "mtime": 1792167010.567764,
+    "seen": 1792167655.8635032,
+    "ast_hash": "5cab24fe518603f62671d77c41434f4b",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/.openspec.yaml": {
+    "mtime": 1792166998.0935183,
+    "seen": 1792167655.8635032,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/design.md": {
+    "mtime": 1792166999.668886,
+    "seen": 1792167655.863504,
+    "ast_hash": "a693bafbafcfb3382a0d38cc58e7327e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/proposal.md": {
+    "mtime": 1792166998.6150951,
+    "seen": 1792167655.863504,
+    "ast_hash": "a384207b220d591efa2b43719354cfaf",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792166999.1271958,
+    "seen": 1792167655.863505,
+    "ast_hash": "78ebdd5c844f39b0c4b3dd5e31bc93e8",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/specs/session-history/spec.md": {
+    "mtime": 1792166999.1273928,
+    "seen": 1792167655.863505,
+    "ast_hash": "cb30f311c0175c42314ce420de303dfa",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792166999.127535,
+    "seen": 1792167655.8635058,
+    "ast_hash": "35eaf0db5ac9b13ed89dd8b837e8f892",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-and-session-reopening/tasks.md": {
+    "mtime": 1792167000.181627,
+    "seen": 1792167655.8635058,
+    "ast_hash": "0412fac3f1a7c093439554c59851d574",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/.openspec.yaml": {
+    "mtime": 1792167011.0933964,
+    "seen": 1792167655.863507,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/design.md": {
+    "mtime": 1792167012.668706,
+    "seen": 1792167655.863507,
+    "ast_hash": "c524ad8f8653a7fb3183c880f24d345c",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/proposal.md": {
+    "mtime": 1792167011.604603,
+    "seen": 1792167655.863508,
+    "ast_hash": "e9e9356bb1d829115eeea384110bd3f5",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792167012.120919,
+    "seen": 1792167655.863508,
+    "ast_hash": "340df9e5b91a46598bbe93bee77e504e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/specs/resource-management/spec.md": {
+    "mtime": 1792167012.1210825,
+    "seen": 1792167655.863509,
+    "ast_hash": "f268ce0c6229e3821454101c8cd34c55",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/specs/session-history/spec.md": {
+    "mtime": 1792167012.120671,
+    "seen": 1792167655.863509,
+    "ast_hash": "f9984a7a20d72d2e083845d086be0bc5",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-history-search-and-export/tasks.md": {
+    "mtime": 1792167013.1605444,
+    "seen": 1792167655.8635101,
+    "ast_hash": "255ab7e3fe53ce9a8a369d55e5d59f58",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/.openspec.yaml": {
+    "mtime": 1792167005.7844522,
+    "seen": 1792167655.8635101,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/design.md": {
+    "mtime": 1792167007.3426719,
+    "seen": 1792167655.863511,
+    "ast_hash": "ee19618c0e029e564a610d164971ff36",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/proposal.md": {
+    "mtime": 1792167006.3141065,
+    "seen": 1792167655.863511,
+    "ast_hash": "ddead43572faa8e8043d384fd7f1d088",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/specs/archive-retention/spec.md": {
+    "mtime": 1792167006.8281589,
+    "seen": 1792167655.863512,
+    "ast_hash": "d67af45361c4aa9e4ed31966213f741f",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792167006.828363,
+    "seen": 1792167655.863512,
+    "ast_hash": "dca37d13797932e5c9a4649ce6b17ba9",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/specs/resource-management/spec.md": {
+    "mtime": 1792167006.828961,
+    "seen": 1792167655.863513,
+    "ast_hash": "0a795d2ad7610f7edce186e31d894343",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/specs/session-history/spec.md": {
+    "mtime": 1792167006.8287547,
+    "seen": 1792167655.863513,
+    "ast_hash": "7ce5a7a4e023062a7d044df46f720959",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792167006.8285215,
+    "seen": 1792167655.8635142,
+    "ast_hash": "bbdc5555bbbed437b33e3250222d70d3",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-stars-and-archive-expiry/tasks.md": {
+    "mtime": 1792167008.0410383,
+    "seen": 1792167655.8635142,
+    "ast_hash": "1acb4512eee5a8db6897658203bca253",
+    "semantic_hash": ""
+  },
+  "openspec/changes/automate-idle-session-lifecycle/.openspec.yaml": {
+    "mtime": 1792167000.6849215,
+    "seen": 1792167655.863515,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/automate-idle-session-lifecycle/design.md": {
+    "mtime": 1792167061.9093602,
+    "seen": 1792167655.863515,
+    "ast_hash": "315df1450323ab86af77c2df8c81ba43",
+    "semantic_hash": ""
+  },
+  "openspec/changes/automate-idle-session-lifecycle/proposal.md": {
+    "mtime": 1792167001.249553,
+    "seen": 1792167655.8635159,
+    "ast_hash": "152cf2c0de639e91d5bafa867d1bac61",
+    "semantic_hash": ""
+  },
+  "openspec/changes/automate-idle-session-lifecycle/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792167001.7485409,
+    "seen": 1792167655.8635159,
+    "ast_hash": "ea4b3bbcd5db520ba7fe7017b2e757a4",
+    "semantic_hash": ""
+  },
+  "openspec/changes/automate-idle-session-lifecycle/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792167001.7483327,
+    "seen": 1792167655.863517,
+    "ast_hash": "1bb51f8672af4742721f898de1b60222",
+    "semantic_hash": ""
+  },
+  "openspec/changes/automate-idle-session-lifecycle/tasks.md": {
+    "mtime": 1792167061.9095817,
+    "seen": 1792167655.863517,
+    "ast_hash": "91bd073b4cb84bfdf5786c1a03c117f0",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/.openspec.yaml": {
+    "mtime": 1792166987.7295916,
+    "seen": 1792167655.86352,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/design.md": {
+    "mtime": 1792166989.28008,
+    "seen": 1792167655.863521,
+    "ast_hash": "62083a23c8fd6cbf6a52ec51e23b6b78",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/proposal.md": {
+    "mtime": 1792166988.2320943,
+    "seen": 1792167655.863521,
+    "ast_hash": "301ee4692e45cc5fc76b63f0f9be59f6",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792166988.760586,
+    "seen": 1792167655.863522,
+    "ast_hash": "e966ff8e6ad5fde6b55dedcc88d17280",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/specs/resource-management/spec.md": {
+    "mtime": 1792166988.7616,
+    "seen": 1792167655.863522,
+    "ast_hash": "91de49b6b0c6667663f0cf7e691795ed",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792166988.7614295,
+    "seen": 1792167655.863523,
+    "ast_hash": "860bb21823bf38a8b54547f733c2cc73",
+    "semantic_hash": ""
+  },
+  "openspec/changes/embed-interactive-terminal/tasks.md": {
+    "mtime": 1792166989.8089938,
+    "seen": 1792167655.863523,
+    "ast_hash": "561be813391deddf6d5a3ebaa6035872",
+    "semantic_hash": ""
+  },
+  "openspec/changes/persist-session-transcripts/.openspec.yaml": {
+    "mtime": 1792166995.3906746,
+    "seen": 1792167655.8635242,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/persist-session-transcripts/design.md": {
+    "mtime": 1792166996.9485874,
+    "seen": 1792167655.8635242,
+    "ast_hash": "ab15d12f0e908ac61c7d166a6da801cf",
+    "semantic_hash": ""
+  },
+  "openspec/changes/persist-session-transcripts/proposal.md": {
+    "mtime": 1792166995.913403,
+    "seen": 1792167655.8635252,
+    "ast_hash": "876505bdca5ac44f9dbe324f6017a5c0",
+    "semantic_hash": ""
+  },
+  "openspec/changes/persist-session-transcripts/specs/resource-management/spec.md": {
+    "mtime": 1792166996.4379723,
+    "seen": 1792167655.8635252,
+    "ast_hash": "fe50af3dd6bca2dc7d540fa96fb937a9",
+    "semantic_hash": ""
+  },
+  "openspec/changes/persist-session-transcripts/specs/session-history/spec.md": {
+    "mtime": 1792166996.4377537,
+    "seen": 1792167655.8635259,
+    "ast_hash": "2aa5d4c04e2325ea806759cf640f8439",
+    "semantic_hash": ""
+  },
+  "openspec/changes/persist-session-transcripts/tasks.md": {
+    "mtime": 1792166997.4869711,
+    "seen": 1792167655.8635259,
+    "ast_hash": "22bbc2e11f8a4de826f1517961b169d9",
+    "semantic_hash": ""
+  },
+  "openspec/changes/preserve-drafts-and-grace-period/.openspec.yaml": {
+    "mtime": 1792167003.2904475,
+    "seen": 1792167655.8635268,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/preserve-drafts-and-grace-period/design.md": {
+    "mtime": 1792167004.788517,
+    "seen": 1792167655.863528,
+    "ast_hash": "61b72d19840dfed41dcba77457a39a9a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/preserve-drafts-and-grace-period/proposal.md": {
+    "mtime": 1792167003.7917702,
+    "seen": 1792167655.863528,
+    "ast_hash": "47aa39166e71c0ce2798aa284f45185c",
+    "semantic_hash": ""
+  },
+  "openspec/changes/preserve-drafts-and-grace-period/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792167004.2888474,
+    "seen": 1792167655.863529,
+    "ast_hash": "d25e4748817263c6e91211af50b380e8",
+    "semantic_hash": ""
+  },
+  "openspec/changes/preserve-drafts-and-grace-period/tasks.md": {
+    "mtime": 1792167005.2877133,
+    "seen": 1792167655.863529,
+    "ast_hash": "35679d276e82ba3c8696f284ec072b51",
+    "semantic_hash": ""
+  },
+  "openspec/changes/prove-transcript-continuation/.openspec.yaml": {
+    "mtime": 1792166992.8611372,
+    "seen": 1792167655.86353,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/prove-transcript-continuation/design.md": {
+    "mtime": 1792166994.3618448,
+    "seen": 1792167655.863531,
+    "ast_hash": "5c72bb71bba1e6bdeef8c0517763d6c2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/prove-transcript-continuation/proposal.md": {
+    "mtime": 1792166993.356449,
+    "seen": 1792167655.863531,
+    "ast_hash": "311501310619b7b1222958aa74750c1c",
+    "semantic_hash": ""
+  },
+  "openspec/changes/prove-transcript-continuation/specs/session-history/spec.md": {
+    "mtime": 1792166993.8612094,
+    "seen": 1792167655.863532,
+    "ast_hash": "c002ebc12b5f6ae5cff75e354680d90f",
+    "semantic_hash": ""
+  },
+  "openspec/changes/prove-transcript-continuation/tasks.md": {
+    "mtime": 1792166994.8648388,
+    "seen": 1792167655.863532,
+    "ast_hash": "666c5452e06172e2f19bf83f6e852952",
+    "semantic_hash": ""
+  },
+  "openspec/changes/track-shell-jobs-and-ownership/.openspec.yaml": {
+    "mtime": 1792166990.3248856,
+    "seen": 1792167655.863533,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/track-shell-jobs-and-ownership/design.md": {
+    "mtime": 1792166991.8784175,
+    "seen": 1792167655.863533,
+    "ast_hash": "a86d07e115dae38f310f487c2c1c4c5d",
+    "semantic_hash": ""
+  },
+  "openspec/changes/track-shell-jobs-and-ownership/proposal.md": {
+    "mtime": 1792166990.817627,
+    "seen": 1792167655.863534,
+    "ast_hash": "6152fe0e8b106f118d05c580ee103e35",
+    "semantic_hash": ""
+  },
+  "openspec/changes/track-shell-jobs-and-ownership/specs/terminal-session-lifecycle/spec.md": {
+    "mtime": 1792166991.3802276,
+    "seen": 1792167655.863534,
+    "ast_hash": "e9b3969f069d14791e7ed597cb836727",
+    "semantic_hash": ""
+  },
+  "openspec/changes/track-shell-jobs-and-ownership/tasks.md": {
+    "mtime": 1792166992.3736358,
+    "seen": 1792167655.8635352,
+    "ast_hash": "4e9cfafa8d7cd0ae636e75f4c8e0ae3a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/verify-and-package-menu-bar-terminal/.openspec.yaml": {
+    "mtime": 1792167013.6411092,
+    "seen": 1792167655.8635352,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/verify-and-package-menu-bar-terminal/design.md": {
+    "mtime": 1792167015.1039186,
+    "seen": 1792167655.8635361,
+    "ast_hash": "62b48d693e3ccde374040ef805fb092e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/verify-and-package-menu-bar-terminal/proposal.md": {
+    "mtime": 1792167014.132845,
+    "seen": 1792167655.8635361,
+    "ast_hash": "5a5acda9ac53aa4237784501d9aba181",
+    "semantic_hash": ""
+  },
+  "openspec/changes/verify-and-package-menu-bar-terminal/specs/resource-management/spec.md": {
+    "mtime": 1792167014.6127021,
+    "seen": 1792167655.8635368,
+    "ast_hash": "77f08768d27847ee38ecd2be48b93101",
+    "semantic_hash": ""
+  },
+  "openspec/changes/verify-and-package-menu-bar-terminal/tasks.md": {
+    "mtime": 1792167015.607173,
+    "seen": 1792167655.8635368,
+    "ast_hash": "c2fc88136ad90bff6f2cb401e9e9290c",
+    "semantic_hash": ""
+  },
+  "openspec/config.yaml": {
+    "mtime": 1792160190.2385752,
+    "seen": 1792167655.863538,
+    "ast_hash": "a88f7d80935e1a432dc9b5affe49eb27",
+    "semantic_hash": ""
+  },
+  "docs/verification/create-menu-bar-popup.md": {
+    "mtime": 1792169914.6397145,
+    "seen": 1792170112.461094,
+    "ast_hash": "fb3e1f5920a93d9791e3b1fe21d50b18",
+    "semantic_hash": ""
+  },
+  "scripts/check-popup.sh": {
+    "mtime": 1792169584.3707612,
+    "seen": 1792169641.984573,
+    "ast_hash": "9cccfc01e4badb1ff830d96c15b8783e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-10-16-create-menu-bar-popup/.openspec.yaml": {
+    "mtime": 1792166782.773268,
+    "seen": 1792170112.462029,
+    "ast_hash": "aa9cea537a410505bfbca600a9187f5a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-10-16-create-menu-bar-popup/design.md": {
+    "mtime": 1792166986.682658,
+    "seen": 1792170112.4620302,
+    "ast_hash": "50bb463d8244fef5159bd8932510f20a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-10-16-create-menu-bar-popup/proposal.md": {
+    "mtime": 1792170096.6422842,
+    "seen": 1792170112.4620311,
+    "ast_hash": "460ee34971ead8521985996c7d93115e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-10-16-create-menu-bar-popup/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792170068.4247417,
+    "seen": 1792170112.4620311,
+    "ast_hash": "5753523c8919e36f11ba6e714235350b",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-10-16-create-menu-bar-popup/tasks.md": {
+    "mtime": 1792168582.471409,
+    "seen": 1792170112.4620318,
+    "ast_hash": "3aec68556a70634d5f44d6781e722c9e",
+    "semantic_hash": ""
+  },
+  "openspec/specs/menu-bar-interface/spec.md": {
+    "mtime": 1792170068.4248595,
+    "seen": 1792170112.463357,
+    "ast_hash": "d236de09def398cedc6da328917f5478",
+    "semantic_hash": ""
+  }
+}
