@@ -5,7 +5,7 @@ let package = Package(
     name: "MenuBarTerminal",
     platforms: [.macOS(.v13)],
     products: [.executable(name: "MenuBarTerminal", targets: ["MenuBarTerminal"])],
-    dependencies: [.package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.20.0")],
+    dependencies: [.package(path: "Vendor/SwiftTerm")],
     targets: [
         .target(name: "PTYSupport"),
         .target(name: "TerminalCore", dependencies: ["PTYSupport"]),

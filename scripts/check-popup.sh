@@ -4,8 +4,8 @@ project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 export CLANG_MODULE_CACHE_PATH="$project_dir/.build/module-cache"
 swift_options=(--disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local)
-swift build --build-system native "${swift_options[@]}" --product PopupChecks
-binary_dir="$(swift build --build-system native "${swift_options[@]}" --show-bin-path)"
+swift build "${swift_options[@]}" --product PopupChecks
+binary_dir="$(swift build "${swift_options[@]}" --show-bin-path)"
 bundle="$project_dir/build/PopupChecks.app"
 mkdir -p "$bundle/Contents/MacOS"
 mkdir -p "$bundle/Contents/Resources"

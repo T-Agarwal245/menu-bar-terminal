@@ -12,20 +12,20 @@ See proposal.md for motivation, prerequisites, and the completion demonstration.
 
 ### 1. Use SQLite full-text search over incrementally extracted text and paginated metadata/results
 
-Use SQLite full-text search over incrementally extracted text and paginated metadata/results. Filter deleted, expired, and live sessions consistently with Reopen last. Never load all transcripts to search.
+Use SQLite full-text search over retained command/output text and paginated metadata/results. Replace index entries transactionally when snapshots change, removing discarded or superseded text. Filter deleted, expired, and live sessions consistently with Reopen last. Never load all transcripts to search.
 
 ### 2. Add archive details as a route with the same outer popup dimensions, showing countdown only there and indefinite retention for stars
 
 Add archive details as a route with the same outer popup dimensions, showing countdown only there and indefinite retention for stars. Open details without activating a shell. Compute countdown text when visible through the shared scheduler/presentation updates rather than one timer per archive.
 
-### 3. Stream full transcript copy/export from stored text/chunks, combining prior and current segments
+### 3. Copy and export only the retained output
 
-Stream full transcript copy/export from stored text/chunks, combining prior and current segments. Preserve selected-output copy in the terminal surface and avoid making complete export depend on display scrollback limits or a running PTY.
+Copy-all and text-file export use the current retained snapshot, capped at the newest 2,000 rendered rows across old and new output. Export readable plain text without control sequences; colors remain in the saved viewing format. Preserve native selection/copy across saved and live output in the continuous terminal, with snapshot-only inspection/export remaining available without starting a shell. No shell is required to inspect or export archives, no discarded content is recovered, and no truncation notice is shown.
 
 ## Risks / Trade-offs
 
 - [Search indexes expose ineligible records] -> Exercise expiry/delete/restore/star transitions against search.
-- [Export loads huge logs into the renderer] -> Stream file export and verify complete output independently of bounded display buffers.
+- [Export loads huge logs into the renderer] -> Export the bounded retained text and verify discarded/superseded content is absent.
 
 ## Migration Plan
 

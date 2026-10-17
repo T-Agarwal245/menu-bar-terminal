@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Incremental durable session storage
-Session output, commands, timestamps, last directory, and execution result SHALL be persisted incrementally with user-only access. Archival SHALL be reported complete only after required transcript data is durable.
+Session output, commands, timestamps, last directory, and execution result SHALL be persisted incrementally with user-only access. Saved output SHALL be capped at the newest 2,000 rendered rows with foreground/background colors. Searchable command/output content SHALL be limited to retained content, with discarded text removed from indexes. No truncation notice or disclaimer SHALL be shown. Archival SHALL be reported complete only after required transcript data is durable.
 
 #### Scenario: Restart after archive
 - **WHEN** a session is archived and the app restarts
-- **THEN** its complete saved output and metadata remain readable without a shell
+- **THEN** its retained colored output (at most the newest 2,000 rendered rows) and metadata remain readable without a shell
 
 ### Requirement: Interrupted work and storage failures
 Interrupted live work SHALL be recoverable as readable history without automatically restarting commands. A failed archive write SHALL retain a still-live session and expose an error. If explicit exit has already ended the shell, the app SHALL instead retain its transcript and recovery state for retry, and SHALL NOT claim archival success or replace the session until saving succeeds. Metadata and file cleanup SHALL be recoverable after interruption.

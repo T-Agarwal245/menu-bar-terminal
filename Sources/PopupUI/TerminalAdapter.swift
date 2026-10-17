@@ -12,6 +12,21 @@ import TerminalCore
     public private(set) var lastError: String?
     private var terminal: Terminal!
     private var stopped = false
+    private var pendingSnapshot: RenderedSnapshot?
+    private var restoreIdentity: UUID?
+    public enum RestoreError: Error { case shellAlreadyStarted }
+    /// Restore only into a fresh owner, before any shell output or input.
+    public func restoreSnapshot(_ snapshot: RenderedSnapshot) throws {
+        guard session.pid == 0, session.isShutdownComplete, session.identity == restoreIdentity, !stopped else { throw RestoreError.shellAlreadyStarted }
+        pendingSnapshot = snapshot
+        if isAttached { applyPendingSnapshot() }
+    }
+    private func applyPendingSnapshot() {
+        if let pendingSnapshot {
+            pendingSnapshot.install(in: terminalView)
+            self.pendingSnapshot = nil
+        }
+    }
     public private(set) var isReplacing = false
     public var onReplacementState: ((Bool) -> Void)?
     /// Injection point for native launch-failure checks.
@@ -40,6 +55,7 @@ import TerminalCore
     }
 
     private func makeTerminal() {
+        restoreIdentity = session.identity
         let options = TerminalOptions(cols: 80, rows: 24, scrollback: Self.scrollbackLimit,
                                       enableSixelReported: false, kittyImageCacheLimitBytes: 0)
         terminal = Terminal(delegate: self, options: options)
@@ -55,6 +71,7 @@ import TerminalCore
 
     public func start() {
         guard !stopped, session.pid == 0 else { return }
+        applyPendingSnapshot()
         do {
             if let launchSession { try launchSession() }
             else { try session.start(cols: terminal.cols, rows: terminal.rows) }
@@ -95,6 +112,7 @@ import TerminalCore
         terminalView.frame = container.bounds
         terminalView.autoresizingMask = [.width, .height]
         container.addSubview(terminalView)
+        applyPendingSnapshot()
         terminalView.colorChanged(source: terminal, idx: nil)
         terminalView.mouseModeChanged(source: terminal)
         terminalView.feed(byteArray: [UInt8]()[...])
@@ -110,6 +128,7 @@ import TerminalCore
 
     public func focus() { terminalView.window?.makeFirstResponder(terminalView) }
     public func stop(completion: (@MainActor () -> Void)? = nil) { stopped = true; detach(); session.stop(completion: completion) }
+    public func captureSnapshot() -> RenderedSnapshot { .capture(terminalView, atIdlePrompt: session.activity == .idle) }
     public var displayText: String { String(decoding: terminal.getBufferAsData(), as: UTF8.self) }
     public var dimensions: (cols: Int, rows: Int) { (terminal.cols, terminal.rows) }
     public func send(_ text: String) { session.send(Array(text.utf8)) }

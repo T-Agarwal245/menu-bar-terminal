@@ -4,14 +4,14 @@ Durable output is useful only if it can be found and continued. Deliver the core
 
 ## What Changes
 
-- A paginated history list and Reopen last reopen saved output above a fresh prompt in its directory, extending the same logical session.
+- A paginated history list and Reopen last show retained colored output directly above a fresh prompt in one continuous terminal in its saved directory (home fallback), replacing the same logical history entry on rearchival with updated title, time, and applicable expiry.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
 ## Dependencies and completion
 
 Sequence: **07 of 13**. Implement and archive prerequisites first: `persist-session-transcripts`
 
-Completion demonstration: A paginated history list and Reopen last reopen saved output above a fresh prompt in its directory, extending the same logical session.
+Completion demonstration: A paginated history list and Reopen last show retained colored output directly above a fresh prompt in one continuous terminal in its saved directory (home fallback), replacing the same logical history entry on rearchival with updated title, time, and applicable expiry.
 
 See [the series roadmap](../../../docs/planning/README.md) for ordering and original-scope coverage. Dependencies are documented here; OpenSpec artifact readiness does not enforce cross-change ordering.
 

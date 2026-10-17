@@ -4,7 +4,7 @@ Working sessions currently have no durable record. Add bounded, failure-aware st
 
 ## What Changes
 
-- Commands, output, directory, result, and recovery metadata survive restart; failed archival retains the live session.
+- The newest 2,000 colored output rows, directory, result, last-command title, and recovery metadata survive restart; failed archival retains the live session.
 - Explicit session-shell exit immediately archives the ended session before starting a fresh session, independent of visibility or retention flags; failed saves preserve ended output for retry.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
@@ -14,7 +14,7 @@ Working sessions currently have no durable record. Add bounded, failure-aware st
 
 Sequence: **06 of 13**. Implement and archive prerequisites first: `prove-transcript-continuation`
 
-Completion demonstration: Commands, output, directory, result, and recovery metadata survive restart; failed archival retains the live session.
+Completion demonstration: The newest 2,000 colored output rows, directory, result, last-command title, and recovery metadata survive restart; failed archival retains the live session.
 
 See [the series roadmap](../../../docs/planning/README.md) for ordering and original-scope coverage. Dependencies are documented here; OpenSpec artifact readiness does not enforce cross-change ordering.
 

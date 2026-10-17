@@ -10,9 +10,9 @@ See proposal.md for motivation, prerequisites, and the completion demonstration.
 
 ## Decisions
 
-### 1. Use versioned SQLite metadata and full-text-search-ready text extraction with per-session append-only transcript/event chunks in Application Support
+### 1. Store versioned bounded colored snapshots and metadata in Application Support
 
-Use versioned SQLite metadata and full-text-search-ready text extraction with per-session append-only transcript/event chunks in Application Support. Stream size events and parsed checkpoints through bounded background queues.
+Use SQLite metadata and versioned per-session snapshots in the format proven by the adapter harness. Each saved session retains at most the newest 2,000 rendered rows, including captured screen rows, with resolved foreground/background colors, meaningful cell extents, hard/soft wrap boundaries and the continuation boundary needed to avoid an old idle prompt or unused-screen gap. Refresh snapshots and recovery records incrementally through bounded queues; do not retain an unlimited raw-output archive. Derive searchable output and command text only from retained content, replacing stale index entries when rows are discarded. Keep last-command title and directory/result metadata separately for presentation. Follow normal terminal screen behavior and show no truncation disclaimer.
 
 ### 2. Transactionally mark an archive complete after its output flush succeeds
 
@@ -29,7 +29,7 @@ Extend the explicit-exit transition from embed-interactive-terminal: once the se
 ## Risks / Trade-offs
 
 - [Storage fills or app exits between writes] -> Fault-inject failed writes and interrupted metadata/file cleanup.
-- [Output overwhelms queues] -> Stress hidden logs and verify bounded buffers without silent data loss.
+- [Output overwhelms queues] -> Stress hidden logs and verify bounded buffers without dropping content inside the retained tail; intentional removal of older rows follows the agreed cap.
 
 ## Migration Plan
 

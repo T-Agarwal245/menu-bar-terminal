@@ -28,10 +28,23 @@ import TerminalCore
 
 @MainActor func runChecks() async throws {
     let app = NSApplication.shared
+    if let option = CommandLine.arguments.firstIndex(of: "--transcript-measure"),
+       CommandLine.arguments.indices.contains(option + 1),
+       let count = Int(CommandLine.arguments[option + 1]), count >= 2_000 {
+        measureTranscript(counts: [count])
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     let suite = "MenuBarTerminal.PopupChecks.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     let controller = AppController(defaults: defaults)
     controller.start()
+    if CommandLine.arguments.contains("--transcript-only") {
+        try await checkTranscript(controller)
+        defaults.removePersistentDomain(forName: suite)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--confirmations-only") {
         controller.showPopup()
         try await awaitCondition("Confirmation fixture popup opens") { controller.popover.isShown }

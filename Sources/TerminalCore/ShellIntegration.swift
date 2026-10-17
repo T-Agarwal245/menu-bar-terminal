@@ -20,11 +20,13 @@ enum ShellIntegration {
       local result=$?
       __mbt_command=$1
       __mbt_event start "$result" "$1"
+      builtin printf '\e]133;C\a'
       return 0
     }
     function __mbt_precmd {
       local result=$?
       __mbt_event prompt "$result" "$__mbt_command"
+      builtin printf '\e]133;P;k=i\a'
       __mbt_command=''
       return 0
     }

@@ -4,15 +4,15 @@ The original single change has been replaced by 13 ordered increments. The popup
 
 [Roadmap, dependencies, and original-scope coverage](docs/planning/README.md) · [Original plan reference](docs/planning/original-build-menu-bar-terminal/proposal.md)
 
-**01 — create-menu-bar-popup** and **02 — embed-interactive-terminal** are archived. **03 — track-shell-jobs-and-ownership** is also archived. The next implementation is **04 — add-new-session-action**. Implement, verify, and archive each prerequisite before beginning its successor. Each linked task checklist is the source of implementation progress.
+**01 — create-menu-bar-popup** and **02 — embed-interactive-terminal** are archived. **03 — track-shell-jobs-and-ownership** is also archived. **04 — add-new-session-action** is also archived. **05 — prove-transcript-continuation** is implemented, verified, and archived. Implement, verify, and archive each prerequisite before beginning its successor. Each linked task checklist is the source of implementation progress.
 
 | Order | Change / task checklist | Depends on | Backlog tasks | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [create-menu-bar-popup](openspec/changes/archive/2026-10-16-create-menu-bar-popup/tasks.md) | None | 0 | Archived |
 | 02 | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/tasks.md) | create-menu-bar-popup | 0 | Archived |
 | 03 | [track-shell-jobs-and-ownership](openspec/changes/archive/2026-10-16-track-shell-jobs-and-ownership/tasks.md) | embed-interactive-terminal | 0 | Archived |
-| 04 | [add-new-session-action](../../openspec/changes/add-new-session-action/tasks.md) | track-shell-jobs-and-ownership | 5 | Backlog |
-| 05 | [prove-transcript-continuation](openspec/changes/prove-transcript-continuation/tasks.md) | add-new-session-action | 5 | Backlog |
+| 04 | [add-new-session-action](../../openspec/changes/archive/2026-10-17-add-new-session-action/tasks.md) | track-shell-jobs-and-ownership | 0 | Archived |
+| 05 | [prove-transcript-continuation](openspec/changes/archive/2026-10-17-prove-transcript-continuation/tasks.md) | add-new-session-action | 0 | Archived |
 | 06 | [persist-session-transcripts](openspec/changes/persist-session-transcripts/tasks.md) | prove-transcript-continuation | 7 | Backlog |
 | 07 | [add-history-and-session-reopening](openspec/changes/add-history-and-session-reopening/tasks.md) | persist-session-transcripts | 5 | Backlog |
 | 08 | [automate-idle-session-lifecycle](openspec/changes/automate-idle-session-lifecycle/tasks.md) | add-history-and-session-reopening | 5 | Backlog |
