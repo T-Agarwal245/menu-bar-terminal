@@ -18,6 +18,7 @@ import TerminalCore
     public var terminationReply: ((Bool) -> Void)?
     public var confirmNewSession: (() -> Bool)?
     private var decidingReplacement = false
+    private var loadingArchive = false
     private var decidingQuit = false
     private var quitting = false
     private var previousApp: NSRunningApplication?
@@ -90,12 +91,33 @@ import TerminalCore
             guard let self else { return }
             content.showActivity(terminal.session.activityExplanation)
         }
+        content.onHistory = { [weak self] in
+            guard let self else { return }
+            content.showHistory(); refreshHistory()
+        }
+        content.onReopenLast = { [weak self] in
+            guard let self else { return }
+            Task {
+                do {
+                    let items = try await persistence.history(excluding: terminal.logicalIdentity)
+                    if let first = items.first { activateArchive(first.id) }
+                } catch { content.showSessionError(error.localizedDescription) }
+            }
+        }
+        content.onSelectArchive = { [weak self] id in self?.activateArchive(id) }
+        content.onArchive = { [weak self] in self?.archiveSession() }
+        terminal.onHistoryChanged = { [weak self] in self?.refreshHistory() }
+        terminal.onNotice = { [weak self] text in self?.content.showNotice(text) }
+        refreshHistory()
         content.onNewSession = { [weak self] in self?.newSession() }
         terminal.onError = { [weak self] error in self?.content.showSessionError(error) }
         terminal.onReplacementState = { [weak self] replacing in
             guard let self else { return }
             content.showReplacementState(replacing)
-            if !replacing { content.showSessionError(terminal.lastError) }
+            if !replacing {
+                content.showSessionError(terminal.lastError)
+                if terminal.lastError == nil, let notice = terminal.lastNotice { content.showNotice(notice) }
+            }
         }
         content.onQuit = { [weak self] in self?.requestQuitFromPopup() }
         content.onShortcut = { [weak self] shortcut in self?.changeShortcut(shortcut) }
@@ -284,6 +306,90 @@ import TerminalCore
         }
     }
 
+    public func refreshHistory() {
+        Task {
+            do {
+                let identity = terminal.logicalIdentity
+                let items = try await persistence.history(excluding: identity)
+                if terminal.logicalIdentity == identity { content.updateHistory(items) }
+                else { refreshHistory() }
+            }
+            catch { content.showSessionError(error.localizedDescription) }
+        }
+    }
+
+    public func archiveSession() {
+        guard !loadingArchive, !quitting, !content.isConfirming, !terminal.isReplacing else { return }
+        let session = terminal.session
+        session.refreshActivity()
+        guard session.activity == .idle else {
+            content.showNotice("Archive requires an idle prompt with no draft or attached work."); return
+        }
+        let identity = session.identity
+        Task {
+            do {
+                try await terminal.switchArchive(to: nil, expectedIdentity: identity, requiresIdle: true)
+            } catch { content.showSessionError(error.localizedDescription) }
+        }
+    }
+
+    public func activateArchive(_ id: UUID) {
+        guard !loadingArchive, !quitting, !content.isConfirming,
+              !terminal.isReplacing, !terminal.isSavingTransition, id != terminal.logicalIdentity else { return }
+        loadingArchive = true
+        let identity = terminal.session.identity
+        Task {
+            defer { loadingArchive = false }
+            do {
+                // No source mutation until the chosen file and its codec are validated.
+                let target = try await persistence.loadArchive(id)
+                guard terminal.session.identity == identity, !quitting,
+                      !terminal.isReplacing, !terminal.isSavingTransition else { return }
+                offerArchive(target, identity: identity)
+            } catch { content.showSessionError("Could not open saved session: " + error.localizedDescription) }
+        }
+    }
+
+    private func offerArchive(_ target: (SavedSession, RenderedSnapshot), identity: UUID) {
+        let session = terminal.session
+        session.refreshActivity()
+        guard session.identity == identity, !quitting else { return }
+        let activity = session.activity
+        let command = session.currentCommand
+        let completions = persistence.capturedCompletions
+        if session.needsQuitConfirmation {
+            let detail = terminal.hasCompletedState
+                ? "Attached work will stop and unsubmitted input will be discarded. Only the last successfully saved completed-command state will be archived. The current task, its metadata, partial output, and shutdown output will be discarded. Explicitly detached work can continue."
+                : "Attached work will stop and unsubmitted input will be discarded. Nothing from this session will be archived because no command has completed. Its command, metadata, partial output, and shutdown output will be discarded. Explicitly detached work can continue."
+            content.showConfirmation(title: "Open saved session?", detail: detail, action: "Open session") { [weak self] approved in
+                guard let self else { return }
+                content.showTerminal()
+                guard approved, session.identity == identity, !quitting else { return }
+                session.refreshActivity()
+                if session.activity != activity || session.currentCommand != command || persistence.capturedCompletions != completions {
+                    offerArchive(target, identity: identity)
+                } else { commitArchive(target, identity: identity, requiresIdle: false) }
+            }
+        } else { commitArchive(target, identity: identity, requiresIdle: true) }
+    }
+
+    private func commitArchive(_ target: (SavedSession, RenderedSnapshot), identity: UUID, requiresIdle: Bool) {
+        let activity = terminal.session.activity
+        let command = terminal.session.currentCommand
+        let completions = persistence.capturedCompletions
+        Task {
+            do {
+                let used = terminal.hasCompletedState
+                try await terminal.switchArchive(to: target, expectedIdentity: identity, requiresIdle: requiresIdle,
+                    expectedActivity: activity, expectedCommand: command, expectedCompletions: completions)
+                content.showTerminal()
+                if terminal.lastError == nil && terminal.lastNotice == nil && used {
+                    content.showNotice("Previous completed work was archived before opening this session.")
+                }
+            } catch { content.showSessionError("Could not switch sessions: " + error.localizedDescription) }
+        }
+    }
+
     public func newSession() {
         guard !quitting, !decidingQuit, !decidingReplacement, !content.isConfirming, !terminal.isReplacing, !terminal.isSavingTransition else { return }
         decidingReplacement = true
@@ -301,7 +407,9 @@ import TerminalCore
                 }
             } else {
                 content.showConfirmation(title: "Start a new session?",
-                    detail: "Attached work will be stopped and any unsubmitted command discarded. Current output will be saved before replacement. Explicitly detached work can continue.",
+                    detail: terminal.hasCompletedState
+                        ? "Attached work will stop and any unsubmitted command will be discarded. Only the last successfully saved completed-command state or retained history will be archived. The current task and its unfinished output will not be saved. Explicitly detached work can continue."
+                        : "Attached work will stop and any unsubmitted command will be discarded. Nothing from this session will be archived because no command has completed. Its partial output will be discarded. Explicitly detached work can continue.",
                     action: "Stop Work and Start New Session") { [weak self] approved in
                         guard let self else { return }
                         session.refreshActivity()

@@ -26,6 +26,16 @@ private actor StoreWorker {
         try store.save(value)
     }
     func read() throws -> [SavedSession] { try opened().loadAll() }
+    func metadata() throws -> [SavedSession] { try opened().loadAll(includeSnapshots: false) }
+    func load(_ id: UUID) throws -> SavedSession { try opened().load(id: id) }
+    func discardUnused(_ id: UUID) throws {
+        let store = try opened(); store.failAt = failure
+        try store.discardUnusedCheckpoint(id: id)
+    }
+    func archive(_ id: UUID) throws {
+        let store = try opened(); store.failAt = failure
+        try store.archive(id: id)
+    }
 }
 
 /// One in-flight write and one coalesced newest tail; no timer or per-output work.
@@ -47,10 +57,17 @@ private actor StoreWorker {
     public init(root: URL) { self.root = root; worker = StoreWorker(root: root) }
     public func checkpoint(id: UUID, snapshot: RenderedSnapshot, record: CommandRecord?, directory: String,
                            archived: Bool = false) {
+        guard record != nil else { return }
         capturedCompletions += 1
         submit(Capture(metadata: SavedSession(id: id, directory: record?.directory ?? directory,
             title: record?.text ?? "", result: record?.exitStatus, archived: archived,
             snapshot: Data(), searchableText: ""), snapshot: snapshot))
+    }
+    public func checkpointSaved(_ metadata: SavedSession, snapshot: RenderedSnapshot, archived: Bool) {
+        guard metadata.archiveEligible else { return }
+        var value = metadata
+        value.updated = Date(); value.archived = archived
+        submit(Capture(metadata: value, snapshot: snapshot))
     }
     private func submit(_ value: Capture) {
         pending = value; error = nil
@@ -88,6 +105,21 @@ private actor StoreWorker {
     public func retry() { error = nil; pump() }
     public func savedSessions() async throws -> [SavedSession] {
         try await flush(); return try await worker.read()
+    }
+    public func history(excluding id: UUID) async throws -> [SavedSession] {
+        try await worker.metadata().filter { $0.archived && $0.archiveEligible && $0.id != id }
+    }
+    public func loadArchive(_ id: UUID) async throws -> (SavedSession, RenderedSnapshot) {
+        let value = try await worker.load(id)
+        guard value.archived && value.archiveEligible else { throw CocoaError(.fileReadNoSuchFile) }
+        return (value, try RenderedSnapshot.decode(value.snapshot))
+    }
+    public func archive(_ id: UUID) async throws {
+        try await flush()
+        try await worker.archive(id)
+    }
+    public func discardUnusedCheckpoint(_ id: UUID) async throws {
+        try await flush(); try await worker.discardUnused(id)
     }
     public func injectFailure(_ point: TranscriptStore.FailurePoint?, afterWrites: Int = 0) async {
         await worker.setFailure(point, afterWrites: afterWrites)

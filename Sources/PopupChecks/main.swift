@@ -48,6 +48,16 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     let defaults = UserDefaults(suiteName: suite)!
     let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot)
     controller.start()
+    if CommandLine.arguments.contains("--eligibility-only") {
+        try await checkEligibility(controller)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
+    if CommandLine.arguments.contains("--history-only") {
+        try await checkHistory(controller)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--persistence-only") {
         try await checkPersistence(controller)
         print("PASS: Native popup integration checks complete")

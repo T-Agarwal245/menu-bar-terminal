@@ -84,18 +84,22 @@ import TerminalCore
     check(backgroundSaved.searchableText.contains("BACKGROUND_DONE"), "Background job exit saves its final output without polling")
 
     let finalFailureId = terminal.session.identity
-    await second.persistence.injectFailure(.beforeFile, afterWrites: 1)
+    await second.persistence.injectFailure(.beforeFile)
     let errorsBeforeFinal = errors
     second.newSession()
-    try await awaitCondition("Final replacement save failure retains ended output") {
-        errors > errorsBeforeFinal && terminal.session.pid == 0 && !terminal.isSavingTransition
+    try await awaitCondition("Required replacement archive failure retains live output") {
+        errors > errorsBeforeFinal && terminal.session.pid > 0 && !terminal.isSavingTransition
     }
-    check(terminal.session.identity == finalFailureId, "Post-shutdown save failure cannot launch a replacement")
+    check(terminal.session.identity == finalFailureId, "Failed archival cannot stop or replace the source")
     await second.persistence.injectFailure(nil)
-    terminal.retrySave()
-    try await awaitCondition("Final replacement retry commits before fresh shell") {
-        terminal.session.identity != finalFailureId && terminal.session.activity == .idle
+    terminal.retrySave(); try await second.persistence.flush()
+    second.newSession()
+    try await awaitCondition("Replacement retry commits before fresh shell") {
+        terminal.session.identity != finalFailureId && terminal.session.activity == .idle && !terminal.isReplacing
     }
+    terminal.send("print IDLE_HIDE_COMPLETED\n")
+    try await awaitCondition("Idle-hide failure source has completed work") { terminal.session.activity == .idle && terminal.session.lastCommand != nil }
+    try await second.persistence.flush()
 
     second.showPopup()
     try await awaitCondition("Idle-hide failure fixture opens") { second.popover.isShown }

@@ -46,6 +46,23 @@ import TerminalCore
     }
 }
 
+@MainActor private final class HistoryStackView: NSStackView {
+    override var isFlipped: Bool { true }
+}
+
+// History text truncates within the existing popup instead of contributing its
+// full command/directory width to the popover's minimum fitting size.
+@MainActor private final class HistoryTitleButton: NSButton {
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: 0, height: super.intrinsicContentSize.height)
+    }
+}
+@MainActor private final class HistoryMetadataField: NSTextField {
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: 0, height: super.intrinsicContentSize.height)
+    }
+}
+
 @MainActor public final class PopupViewController: NSViewController {
     public var onShortcut: ((Shortcut) -> Void)?
     public var onNewSession: (() -> Void)?
@@ -58,6 +75,20 @@ import TerminalCore
     private let shortcutLabel = NSTextField(labelWithString: "")
     public var terminal: TerminalAdapter?
     private let terminalContainer = NSView()
+    private let historyScroll = NSScrollView()
+    private let historyRows = HistoryStackView()
+    private let historyButton = NSButton(title: "History", target: nil, action: nil)
+    private let reopenButton = NSButton(title: "Reopen last", target: nil, action: nil)
+    private let archiveButton = NSButton(title: "Archive session", target: nil, action: nil)
+    private let retryButton = NSButton(title: "Retry shell", target: nil, action: nil)
+    public var onHistory: (() -> Void)?
+    public var onReopenLast: (() -> Void)?
+    public var onArchive: (() -> Void)?
+    public var onSelectArchive: ((UUID) -> Void)?
+    public private(set) var isShowingHistory = false
+    public private(set) var historyItems: [SavedSession] = []
+    public private(set) var confirmationDetail: String?
+    private var historyButtons: [NSButton: UUID] = [:]
     public private(set) var visibleError: String?
     private var confirmationView: NSView?
     private var confirmationMonitor: Any?
@@ -101,8 +132,11 @@ import TerminalCore
         ])
         overlay.setAccessibilityHelp(detail)
         overlay.translatesAutoresizingMaskIntoConstraints = false
-        overlay.setAccessibilityLabel("Will terminate all tasks")
-        let heading = NSTextField(labelWithString: "Will terminate all tasks")
+        confirmationDetail = detail
+        let historySwitch = action == "Open session"
+        let newSessionSwitch = action == "Stop Work and Start New Session"
+        overlay.setAccessibilityLabel(title)
+        let heading = NSTextField(wrappingLabelWithString: historySwitch ? title : "Will terminate all tasks")
         heading.font = .systemFont(ofSize: 12, weight: .semibold)
         heading.textColor = .labelColor
         let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelConfirmationAction))
@@ -111,7 +145,7 @@ import TerminalCore
         cancel.alignment = .left
         cancel.font = .systemFont(ofSize: 13)
         cancel.keyEquivalent = "\r"
-        let approve = NSButton(title: action == "Quit and Stop Work" ? "Quit" : "New session",
+        let approve = NSButton(title: historySwitch ? action : (action == "Quit and Stop Work" ? "Quit" : "New session"),
                                target: self, action: #selector(approveConfirmation))
         approve.identifier = NSUserInterfaceItemIdentifier("confirmation-approve")
         approve.isBordered = false
@@ -121,7 +155,12 @@ import TerminalCore
         approve.contentTintColor = .systemRed
         let divider = NSBox()
         divider.boxType = .separator
-        let stack = NSStackView(views: [heading, divider, cancel, approve])
+        let summary = detail.contains("Nothing from this session will be archived")
+            ? "Nothing from this session will be archived."
+            : "Only previously completed work will be archived."
+        let explanation = NSTextField(wrappingLabelWithString: historySwitch ? detail : summary)
+        explanation.font = .systemFont(ofSize: 12)
+        let stack = NSStackView(views: (historySwitch || newSessionSwitch) ? [heading, explanation, divider, cancel, approve] : [heading, divider, cancel, approve])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
@@ -130,7 +169,7 @@ import TerminalCore
         view.addSubview(overlay)
         let anchor = action == "Quit and Stop Work" ? quitButton : newSessionButton
         NSLayoutConstraint.activate([
-            overlay.widthAnchor.constraint(equalToConstant: ceil(heading.intrinsicContentSize.width) + 24),
+            overlay.widthAnchor.constraint(equalToConstant: (historySwitch || newSessionSwitch) ? 380 : ceil(heading.intrinsicContentSize.width) + 24),
             overlay.centerXAnchor.constraint(equalTo: anchor.centerXAnchor),
             overlay.bottomAnchor.constraint(equalTo: anchor.topAnchor, constant: -6),
             stack.leadingAnchor.constraint(equalTo: menuContent.leadingAnchor, constant: 12),
@@ -167,6 +206,7 @@ import TerminalCore
         if let confirmationMonitor { NSEvent.removeMonitor(confirmationMonitor) }
         confirmationMonitor = nil
         confirmationReply = nil
+        confirmationDetail = nil
         confirmationView = nil
         overlay.removeFromSuperview()
         focusInitialControl()
@@ -195,7 +235,7 @@ import TerminalCore
         message.font = .systemFont(ofSize: 11)
         message.alignment = .center
         message.textColor = .secondaryLabelColor
-        message.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        message.heightAnchor.constraint(equalToConstant: 32).isActive = true
         quitButton.target = self
         quitButton.action = #selector(quitApp)
         quitButton.bezelStyle = .rounded
@@ -204,15 +244,24 @@ import TerminalCore
         newSessionButton.target = self
         newSessionButton.action = #selector(newSession)
         newSessionButton.setAccessibilityLabel("New session")
-        let footer = NSStackView(views: [newSessionButton, quitButton])
+        for (button, selector) in [(historyButton, #selector(openHistory)), (reopenButton, #selector(reopenLast)),
+                                    (archiveButton, #selector(archiveSession)), (retryButton, #selector(retryShell))] {
+            button.target = self; button.action = selector; button.bezelStyle = .rounded
+        }
+        retryButton.isHidden = true
+        reopenButton.isEnabled = false
+        let navigation = NSStackView(views: [reopenButton, historyButton])
+        navigation.orientation = .vertical
+        navigation.spacing = 4
+        let footer = NSStackView(views: [newSessionButton, archiveButton, retryButton, quitButton])
         footer.spacing = 12
         activityLabel.font = .systemFont(ofSize: 11)
         activityLabel.textColor = .secondaryLabelColor
         activityLabel.setAccessibilityLabel("Shell activity")
-        let stack = NSStackView(views: [terminalContainer, activityLabel, shortcutRow, message, footer])
+        let stack = NSStackView(views: [terminalContainer, activityLabel, shortcutRow, message, footer, navigation])
         stack.orientation = .vertical
         stack.alignment = .centerX
-        stack.spacing = 12
+        stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -222,8 +271,27 @@ import TerminalCore
             stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -16),
             message.widthAnchor.constraint(equalTo: stack.widthAnchor),
             terminalContainer.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            terminalContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 280)
+            terminalContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 140)
         ])
+        historyScroll.hasVerticalScroller = true
+        historyScroll.drawsBackground = false
+        historyScroll.translatesAutoresizingMaskIntoConstraints = false
+        historyRows.orientation = .vertical
+        historyRows.alignment = .leading
+        historyRows.spacing = 12
+        historyRows.translatesAutoresizingMaskIntoConstraints = false
+        historyScroll.documentView = historyRows
+        terminalContainer.addSubview(historyScroll)
+        NSLayoutConstraint.activate([
+            historyScroll.leadingAnchor.constraint(equalTo: terminalContainer.leadingAnchor),
+            historyScroll.trailingAnchor.constraint(equalTo: terminalContainer.trailingAnchor),
+            historyScroll.topAnchor.constraint(equalTo: terminalContainer.topAnchor),
+            historyScroll.bottomAnchor.constraint(equalTo: terminalContainer.bottomAnchor),
+            historyRows.leadingAnchor.constraint(equalTo: historyScroll.contentView.leadingAnchor),
+            historyRows.trailingAnchor.constraint(equalTo: historyScroll.contentView.trailingAnchor),
+            historyRows.topAnchor.constraint(equalTo: historyScroll.contentView.topAnchor)
+        ])
+        historyScroll.isHidden = true
         recorder.nextKeyView = newSessionButton
         newSessionButton.nextKeyView = quitButton
 
@@ -240,11 +308,16 @@ import TerminalCore
 
     public func showReplacementState(_ replacing: Bool) {
         newSessionButton.isEnabled = !replacing
+        historyButton.isEnabled = !replacing
+        archiveButton.isEnabled = !replacing
+        reopenButton.isEnabled = !replacing && !historyItems.isEmpty
+        for button in historyButtons.keys { button.isEnabled = !replacing }
     }
 
     public func showSessionError(_ error: String?) {
         visibleError = error
-        message.stringValue = error.map { $0 + " Choose New session to retry." }
+        retryButton.isHidden = terminal?.lastError == nil
+        message.stringValue = error
             ?? "Click outside or use the shortcut to hide. Escape goes to the terminal."
         message.textColor = error == nil ? .secondaryLabelColor : .systemRed
         message.setAccessibilityLabel(error == nil ? "Popup keyboard help" : "Session launch error")
@@ -256,15 +329,67 @@ import TerminalCore
     }
 
     public func focusInitialControl() {
-        terminal?.focus()
+        if !isShowingHistory { terminal?.focus() }
     }
 
     public func attachTerminal() {
         _ = view
         view.layoutSubtreeIfNeeded()
-        terminal?.attach(to: terminalContainer)
+        if !isShowingHistory { terminal?.attach(to: terminalContainer) }
         terminal?.start()
     }
+
+    public func showNotice(_ text: String) {
+        _ = view
+        message.stringValue = text; message.textColor = .secondaryLabelColor
+    }
+    public func updateHistory(_ items: [SavedSession]) {
+        _ = view
+        historyItems = items
+        reopenButton.isEnabled = !items.isEmpty && terminal?.isReplacing != true
+        for row in historyRows.arrangedSubviews { historyRows.removeArrangedSubview(row); row.removeFromSuperview() }
+        historyButtons.removeAll()
+        if items.isEmpty { historyRows.addArrangedSubview(NSTextField(labelWithString: "No archived sessions yet.")) }
+        for item in items {
+            let title = item.title.isEmpty ? "Saved session" : item.title
+            let button = HistoryTitleButton(title: title, target: self, action: #selector(selectArchive(_:)))
+            button.isBordered = false
+            button.alignment = .left
+            button.lineBreakMode = .byTruncatingTail
+            button.toolTip = title
+            historyButtons[button] = item.id
+            historyRows.addArrangedSubview(button)
+            button.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
+            let metadata = HistoryMetadataField(labelWithString: item.directory + " · " + item.updated.formatted())
+            metadata.lineBreakMode = .byTruncatingMiddle
+            metadata.font = .systemFont(ofSize: 11)
+            metadata.textColor = .secondaryLabelColor
+            metadata.toolTip = metadata.stringValue
+            historyRows.addArrangedSubview(metadata)
+            metadata.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
+        }
+    }
+    public func showHistory() {
+        _ = view
+        guard !isShowingHistory else { return }
+        isShowingHistory = true
+        terminal?.detach()
+        historyScroll.isHidden = false
+        historyButton.title = "Back"
+    }
+    public func showTerminal() {
+        _ = view
+        guard isShowingHistory else { return }
+        isShowingHistory = false
+        historyScroll.isHidden = true
+        historyButton.title = "History"
+        if view.window != nil { terminal?.attach(to: terminalContainer); terminal?.focus() }
+    }
+    @objc private func openHistory() { if isShowingHistory { showTerminal() } else { onHistory?() } }
+    @objc private func reopenLast() { onReopenLast?() }
+    @objc private func archiveSession() { onArchive?() }
+    @objc private func retryShell() { terminal?.start(); showSessionError(terminal?.lastError) }
+    @objc private func selectArchive(_ sender: NSButton) { if let id = historyButtons[sender] { onSelectArchive?(id) } }
 
     public func detachTerminal() { terminal?.detach() }
 

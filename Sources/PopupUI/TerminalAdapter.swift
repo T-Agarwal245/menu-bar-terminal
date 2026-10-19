@@ -36,14 +36,27 @@ import TerminalCore
     public static let scrollbackLimit = 2_000
     public var persistence: SessionPersistence?
     private var archiveIdentity: UUID?
+    private var reopened: SavedSession?
+    private var reopenedSnapshot: RenderedSnapshot?
+    private var startupDirectory = NSHomeDirectory()
+    public var logicalIdentity: UUID { archiveIdentity ?? session.identity }
+    public var hasCompletedState: Bool { session.lastCommand != nil || reopened?.archiveEligible == true }
+    public var onHistoryChanged: (() -> Void)?
+    public private(set) var lastNotice: String?
+    public var onNotice: ((String) -> Void)?
     private var pendingReplacementAfterExit = false
     private var savingTransition = false
     private var completingBeforeQuit = false
     private var savingHide = false
     public var isSavingTransition: Bool { savingTransition }
     private func saveCurrent(archived: Bool = false) {
-        guard let persistence else { return }
-        let id = archiveIdentity ?? session.identity
+        guard let persistence, hasCompletedState else { return }
+        let id = logicalIdentity
+        // An unused reopened prompt cannot erase the original retained output.
+        if session.lastCommand == nil, let reopened, let snapshot = reopenedSnapshot {
+            persistence.checkpointSaved(reopened, snapshot: snapshot, archived: archived)
+            return
+        }
         persistence.checkpoint(id: id, snapshot: captureSnapshot(), record: session.lastCommand,
                                directory: session.currentDirectory, archived: archived)
     }
@@ -76,6 +89,7 @@ import TerminalCore
             session.refreshActivity()
             if session.activity == .idle && session.pid > 0 { saveCurrent() }
             try await persistence?.flush()
+            if !hasCompletedState { try await persistence?.discardUnusedCheckpoint(logicalIdentity) }
             // Remain frozen until stop completes; a second quit cannot bypass saving.
         } catch {
             savingTransition = false; completingBeforeQuit = false
@@ -88,6 +102,7 @@ import TerminalCore
         Task {
             do {
                 try await persistence?.flush()
+                if !hasCompletedState { try await persistence?.discardUnusedCheckpoint(logicalIdentity) }
                 pendingReplacementAfterExit = false
                 if !stopped { rebuildAndStart() }
                 isReplacing = false; savingTransition = false; onReplacementState?(false)
@@ -113,7 +128,7 @@ import TerminalCore
         session.onExit = { [weak self] _ in
             guard let self, !stopped, !savingTransition else { return }
             guard !isReplacing else { return }
-            archiveIdentity = session.identity
+            archiveIdentity = logicalIdentity
             saveCurrent(archived: true)
             pendingReplacementAfterExit = true
             isReplacing = true; onReplacementState?(true)
@@ -121,13 +136,13 @@ import TerminalCore
         }
         session.onBackgroundWorkCompleted = { [weak self] in
             guard let self, !stopped, !savingTransition, !isReplacing, !pendingReplacementAfterExit else { return }
-            persistence?.checkpoint(id: session.identity,
+            persistence?.checkpoint(id: logicalIdentity,
                 snapshot: .capture(terminalView, atIdlePrompt: false), record: session.lastCommand,
                 directory: session.currentDirectory)
         }
         session.onCommandCompleted = { [weak self] record in
-            guard let self, !stopped, (!savingTransition || completingBeforeQuit), !isReplacing, !pendingReplacementAfterExit else { return }
-            persistence?.checkpoint(id: session.identity,
+            guard let self, !stopped, (!savingTransition || completingBeforeQuit), (!isReplacing || completingBeforeQuit), !pendingReplacementAfterExit else { return }
+            persistence?.checkpoint(id: logicalIdentity,
                 snapshot: .capture(terminalView, atIdlePrompt: true), record: record, directory: record.directory)
         }
     }
@@ -152,19 +167,19 @@ import TerminalCore
         applyPendingSnapshot()
         do {
             if let launchSession { try launchSession() }
-            else { try session.start(cols: terminal.cols, rows: terminal.rows) }
+            else { try session.start(directory: startupDirectory, cols: terminal.cols, rows: terminal.rows) }
             lastError = nil
         } catch {
             let message = "Could not start zsh: \(error.localizedDescription)"
             lastError = message
             onError?(message)
-            terminal.feed(text: message + "\r\n")
         }
     }
 
     /// Both explicit replacement and shell exit rebuild through this owner.
     private func rebuildAndStart() {
-        archiveIdentity = nil
+        archiveIdentity = nil; reopened = nil; reopenedSnapshot = nil; startupDirectory = NSHomeDirectory()
+        onHistoryChanged?()
         let host = container
         detach()
         makeTerminal()
@@ -176,24 +191,74 @@ import TerminalCore
     public func replaceSession() {
         guard !stopped, !isReplacing, !savingTransition else { return }
         if pendingReplacementAfterExit { retrySave(); return }
-        isReplacing = true; savingTransition = true
-        archiveIdentity = session.identity
+        // Freeze immediately, so repeated clicks cannot schedule a second switch.
+        isReplacing = true; savingTransition = true; completingBeforeQuit = true
         onReplacementState?(true)
-        session.drainAvailableOutput()
-        saveCurrent()
-        Task { [self] in
-            do { try await persistence?.flush() }
-            catch {
-                isReplacing = false; savingTransition = false; onReplacementState?(false); return
-            }
-            session.stop { [weak self] in
-                guard let self else { return }
+        let identity = session.identity
+        Task {
+            do { try await completeSwitch(to: nil, expectedIdentity: identity, requiresIdle: false) }
+            catch { persistence?.onError?(error.localizedDescription) }
+        }
+    }
+
+    /// Commit the completed source before teardown; shutdown bytes never enter its archive.
+    public func switchArchive(to target: (SavedSession, RenderedSnapshot)?,
+                              expectedIdentity: UUID, requiresIdle: Bool = false,
+                              expectedActivity: ShellActivity? = nil, expectedCommand: String? = nil,
+                              expectedCompletions: Int? = nil) async throws {
+        guard !stopped, !isReplacing, !savingTransition, session.identity == expectedIdentity else { return }
+        session.refreshActivity()
+        if requiresIdle && session.activity != .idle { throw CocoaError(.userCancelled) }
+        if let expectedActivity,
+           session.activity != expectedActivity || session.currentCommand != expectedCommand ||
+            persistence?.capturedCompletions != expectedCompletions { throw CocoaError(.userCancelled) }
+        isReplacing = true; savingTransition = true; completingBeforeQuit = true
+        onReplacementState?(true)
+        try await completeSwitch(to: target, expectedIdentity: expectedIdentity, requiresIdle: requiresIdle)
+    }
+
+    private func completeSwitch(to target: (SavedSession, RenderedSnapshot)?,
+                                expectedIdentity: UUID, requiresIdle: Bool) async throws {
+        do {
+            try await session.synchronizeCompletedOutput()
+            completingBeforeQuit = false
+            session.refreshActivity()
+            guard session.identity == expectedIdentity,
+                  !requiresIdle || session.activity == .idle else { throw CocoaError(.userCancelled) }
+            // Resolve completion writes before marking their durable state archived.
+            try await persistence?.flush()
+            if session.activity == .idle && hasCompletedState {
                 saveCurrent(archived: true)
-                pendingReplacementAfterExit = true
-                savingTransition = false
-                finishExitedSession()
+                try await persistence?.flush()
+            } else if hasCompletedState { try await persistence?.archive(logicalIdentity) }
+            else { try await persistence?.discardUnusedCheckpoint(logicalIdentity) }
+        } catch {
+            completingBeforeQuit = false; savingTransition = false; isReplacing = false
+            onReplacementState?(false)
+            throw error
+        }
+        await withCheckedContinuation { continuation in session.stop { continuation.resume() } }
+        guard !stopped else { return }
+        let host = container
+        detach(); makeTerminal()
+        archiveIdentity = target?.0.id; reopened = target?.0; reopenedSnapshot = target?.1
+        startupDirectory = target?.0.directory ?? NSHomeDirectory()
+        lastNotice = nil
+        if let target {
+            try restoreSnapshot(target.1)
+            var directory: ObjCBool = false
+            if !FileManager.default.fileExists(atPath: startupDirectory, isDirectory: &directory) || !directory.boolValue ||
+                !FileManager.default.isExecutableFile(atPath: startupDirectory) {
+                startupDirectory = NSHomeDirectory()
+                lastNotice = "The saved directory is unavailable. Opened in your home directory."
+                onNotice?(lastNotice!)
             }
         }
+        if let host { attach(to: host) }
+        start()
+        savingTransition = false; isReplacing = false
+        onReplacementState?(false); onHistoryChanged?()
+        if host != nil { focus() }
     }
 
     public func attach(to container: NSView) {

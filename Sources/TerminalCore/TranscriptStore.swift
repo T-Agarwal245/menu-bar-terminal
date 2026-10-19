@@ -11,11 +11,13 @@ public struct SavedSession: Codable, Sendable, Equatable {
     public var archived: Bool
     public var snapshot: Data
     public var searchableText: String
+    public var archiveEligible: Bool
     public init(id: UUID, directory: String, title: String, result: Int32?, archived: Bool,
-                snapshot: Data, searchableText: String) {
+                snapshot: Data, searchableText: String, archiveEligible: Bool? = nil) {
         self.id = id; self.directory = directory; self.title = title; self.result = result
         self.updated = Date(); self.archived = archived; self.snapshot = snapshot
         self.searchableText = searchableText
+        self.archiveEligible = archiveEligible ?? (result != nil)
     }
 }
 
@@ -51,15 +53,25 @@ public final class TranscriptStore: @unchecked Sendable {
             let statement = try prepare("PRAGMA user_version")
             if sqlite3_step(statement) == SQLITE_ROW { version = sqlite3_column_int(statement, 0) }
             sqlite3_finalize(statement)
-            guard version <= 1 else { throw StoreError(message: "Session storage was created by a newer app.") }
-            try execute("""
-            CREATE TABLE IF NOT EXISTS sessions (
-              id TEXT PRIMARY KEY, file TEXT NOT NULL, directory TEXT NOT NULL, title TEXT NOT NULL,
-              result INTEGER, updated REAL NOT NULL, archived INTEGER NOT NULL, text TEXT NOT NULL,
-              starred INTEGER NOT NULL DEFAULT 0, draft TEXT, deadline REAL);
-            CREATE TABLE IF NOT EXISTS garbage (file TEXT PRIMARY KEY);
-            PRAGMA user_version=1;
-            """)
+            guard version <= 2 else { throw StoreError(message: "Session storage was created by a newer app.") }
+            try execute("BEGIN IMMEDIATE")
+            do {
+                try execute("""
+                CREATE TABLE IF NOT EXISTS sessions (
+                  id TEXT PRIMARY KEY, file TEXT NOT NULL, directory TEXT NOT NULL, title TEXT NOT NULL,
+                  result INTEGER, updated REAL NOT NULL, archived INTEGER NOT NULL, text TEXT NOT NULL,
+                  starred INTEGER NOT NULL DEFAULT 0, draft TEXT, deadline REAL,
+                  eligible INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS garbage (file TEXT PRIMARY KEY);
+                """)
+                if version == 1 {
+                    try execute("ALTER TABLE sessions ADD COLUMN eligible INTEGER NOT NULL DEFAULT 0")
+                    // Version 1 checkpoints have completed-command results. Older retained
+                    // history may instead carry both a command and its retained text.
+                    try execute("UPDATE sessions SET eligible=1 WHERE result IS NOT NULL OR (title<>'' AND text<>'')")
+                }
+                try execute("PRAGMA user_version=2; COMMIT")
+            } catch { try? execute("ROLLBACK"); throw error }
             try reconcile()
         } catch { sqlite3_close(db); db = nil; throw error }
     }
@@ -94,6 +106,10 @@ public final class TranscriptStore: @unchecked Sendable {
         guard fsync(fd) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
     }
     public func save(_ value: SavedSession) throws {
+        guard value.archiveEligible else {
+            try discardUnusedCheckpoint(id: value.id)
+            return
+        }
         if failAt == .diskFull { throw POSIXError(.ENOSPC) }
         try fault(.beforeFile)
         let file = "\(value.id.uuidString)-\(UUID().uuidString).snapshot"
@@ -124,9 +140,9 @@ public final class TranscriptStore: @unchecked Sendable {
             defer { sqlite3_finalize(old) }
             try step(old)
             let write = try prepare("""
-            INSERT INTO sessions(id,file,directory,title,result,updated,archived,text) VALUES(?,?,?,?,?,?,?,?)
+            INSERT INTO sessions(id,file,directory,title,result,updated,archived,text,eligible) VALUES(?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET file=excluded.file,directory=excluded.directory,title=excluded.title,
-            result=excluded.result,updated=excluded.updated,archived=excluded.archived,text=excluded.text
+            result=excluded.result,updated=excluded.updated,archived=excluded.archived,text=excluded.text,eligible=excluded.eligible
             """)
             defer { sqlite3_finalize(write) }
             bind(value.id.uuidString, 1, write); bind(file, 2, write); bind(value.directory, 3, write)
@@ -135,6 +151,7 @@ public final class TranscriptStore: @unchecked Sendable {
             sqlite3_bind_double(write, 6, value.updated.timeIntervalSinceReferenceDate)
             sqlite3_bind_int(write, 7, value.archived ? 1 : 0)
             bind(value.searchableText, 8, write)
+            sqlite3_bind_int(write, 9, value.archiveEligible ? 1 : 0)
             try step(write)
             try fault(.beforeCommit)
             try execute("COMMIT")
@@ -143,24 +160,65 @@ public final class TranscriptStore: @unchecked Sendable {
         // Cleanup failure is retryable; the newly committed save is already durable.
         try? reconcile()
     }
-    public func loadAll() throws -> [SavedSession] {
-        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,text FROM sessions ORDER BY updated DESC")
+    public func loadAll(includeSnapshots: Bool = true) throws -> [SavedSession] {
+        try read(includeSnapshots: includeSnapshots)
+    }
+    private func read(includeSnapshots: Bool, id: UUID? = nil) throws -> [SavedSession] {
+        let retainedText = includeSnapshots ? "text" : "''"
+        let filter = id == nil ? "" : " WHERE id=?"
+        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible FROM sessions\(filter) ORDER BY updated DESC")
+        if let id { bind(id.uuidString, 1, query) }
         defer { sqlite3_finalize(query) }
         var values: [SavedSession] = []
         while true {
             let status = sqlite3_step(query)
             if status == SQLITE_DONE { break }
             guard status == SQLITE_ROW, let id = UUID(uuidString: text(query, 0)) else { throw error() }
-            let snapshot = try Data(contentsOf: root.appendingPathComponent(text(query, 1)))
+            let snapshot = includeSnapshots ? try Data(contentsOf: root.appendingPathComponent(text(query, 1))) : Data()
             var value = SavedSession(id: id, directory: text(query, 2), title: text(query, 3),
                 result: sqlite3_column_type(query, 4) == SQLITE_NULL ? nil : sqlite3_column_int(query, 4),
-                archived: sqlite3_column_int(query, 6) != 0, snapshot: snapshot, searchableText: text(query, 7))
+                archived: sqlite3_column_int(query, 6) != 0, snapshot: snapshot, searchableText: text(query, 7), archiveEligible: sqlite3_column_int(query, 8) != 0)
             value.updated = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 5)); values.append(value)
         }
         return values
     }
+    public func load(id: UUID) throws -> SavedSession {
+        guard let value = try read(includeSnapshots: true, id: id).first else {
+            throw StoreError(message: "The selected session is no longer available.")
+        }
+        return value
+    }
+    public func archive(id: UUID) throws {
+        var value = try load(id: id)
+        value.archived = true
+        value.updated = Date()
+        try save(value)
+    }
+    /// Eligibility is independent of title, rendered text, and recovery archival flags.
+    public func discardUnusedCheckpoint(id: UUID) throws {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            for sql in ["INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE id=? AND eligible=0",
+                        "DELETE FROM sessions WHERE id=? AND eligible=0"] {
+                let statement = try prepare(sql)
+                defer { sqlite3_finalize(statement) }
+                bind(id.uuidString, 1, statement); try step(statement)
+            }
+            try fault(.beforeCommit)
+            try execute("COMMIT")
+        } catch { try? execute("ROLLBACK"); throw error }
+        try? reconcile()
+    }
     public func recoverInterruptedSessions() throws {
-        try execute("UPDATE sessions SET archived=1 WHERE archived=0")
+        try execute("BEGIN IMMEDIATE")
+        do {
+            try execute("INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE eligible=0")
+            try execute("DELETE FROM sessions WHERE eligible=0")
+            try execute("UPDATE sessions SET archived=1 WHERE archived=0 AND eligible=1")
+            try fault(.beforeCommit)
+            try execute("COMMIT")
+        } catch { try? execute("ROLLBACK"); throw error }
+        try? reconcile()
     }
     public func reconcile() throws {
         try fault(.cleanup)
