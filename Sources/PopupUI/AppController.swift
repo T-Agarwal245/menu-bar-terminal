@@ -35,7 +35,13 @@ import TerminalCore
         shortcuts = ShortcutCoordinator(registrar: registrar, preferences: ShortcutPreferences(defaults: defaults))
         super.init()
         terminal.persistence = persistence
-        persistence.onError = { [weak self] message in self?.showSaveError(message) }
+        persistence.onError = { [weak self] message in
+            guard let self, terminal.dismissalPhase != .saving else { return }
+            showSaveError(message)
+        }
+        terminal.onDismissalError = { [weak self] identity, message in
+            self?.showDismissalError(identity: identity, message: message)
+        }
     }
 
     private func showSaveError(_ message: String) {
@@ -63,6 +69,50 @@ import TerminalCore
         }
     }
 
+    private func updateStatus() {
+        content.showActivity(terminal.statusText)
+        let symbol: String
+        if terminal.session.activity == .running { symbol = "terminal.fill" }
+        else if let result = terminal.unreadResult ?? (terminal.session.activity == .idle ? terminal.session.lastCommand?.exitStatus : nil) { symbol = result == 0 ? "checkmark.circle" : "exclamationmark.circle" }
+        else { symbol = "terminal" }
+        statusItem?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: terminal.statusText)
+        statusItem?.button?.image?.isTemplate = true
+        statusItem?.button?.title = terminal.keepIdle ? " K" : ""
+        statusItem?.length = terminal.keepIdle ? NSStatusItem.variableLength : NSStatusItem.squareLength
+        statusItem?.button?.toolTip = terminal.statusText
+        statusItem?.button?.setAccessibilityLabel(terminal.statusText)
+    }
+    private func showDismissalError(identity: UUID, message: String) {
+        Task { @MainActor in
+            guard terminal.failedDismissal == identity, terminal.session.identity == identity else { return }
+            let stable = await persistence.stableSave(terminal.logicalIdentity)
+            guard terminal.failedDismissal == identity, terminal.session.identity == identity else { return }
+            if let saveErrorHandler { saveErrorHandler(message); return }
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Could not save terminal output"
+            alert.informativeText = message + " The shell is still available. Using the last stable save or discarding loses newer unsaved output."
+            alert.addButton(withTitle: "Cancel dismissal and enable Keep idle")
+            if stable != nil { alert.addButton(withTitle: "Use last stable save") }
+            alert.addButton(withTitle: stable == nil ? "Discard without archive" : "Discard unsaved output")
+            alert.buttons.first?.keyEquivalent = "\r"
+            let popup = popover.isShown ? content.view.window : nil
+            let level = popup?.level
+            popup?.level = .normal
+            removeDismissalMonitors()
+            NSApp.activate(ignoringOtherApps: true)
+            let response = alert.runModal()
+            if let level { popup?.level = level }
+            if popover.isShown { installDismissalMonitors() }
+            let choice: TerminalAdapter.DismissalChoice
+            if response == .alertFirstButtonReturn || response.rawValue < NSApplication.ModalResponse.alertFirstButtonReturn.rawValue {
+                choice = .keepIdle
+            } else if stable != nil && response == .alertSecondButtonReturn { choice = .stableSave }
+            else { choice = .discard }
+            await terminal.resolveDismissalFailure(choice, identity: identity)
+        }
+    }
+
     public func applicationDidFinishLaunching(_ notification: Notification) { start() }
 
     public func start() {
@@ -87,10 +137,8 @@ import TerminalCore
         popover.contentViewController = content
         popover.delegate = self
         content.terminal = terminal
-        terminal.session.onActivity = { [weak self] in
-            guard let self else { return }
-            content.showActivity(terminal.session.activityExplanation)
-        }
+        terminal.onStatusChanged = { [weak self] in self?.updateStatus() }
+        updateStatus()
         content.onHistory = { [weak self] in
             guard let self else { return }
             content.showHistory(); refreshHistory()
@@ -322,7 +370,7 @@ import TerminalCore
         guard !loadingArchive, !quitting, !content.isConfirming, !terminal.isReplacing else { return }
         let session = terminal.session
         session.refreshActivity()
-        guard session.activity == .idle else {
+        guard session.activity == .idle, session.promptInputEmpty == true else {
             content.showNotice("Archive requires an idle prompt with no draft or attached work."); return
         }
         let identity = session.identity

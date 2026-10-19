@@ -114,6 +114,18 @@ private actor StoreWorker {
         guard value.archived && value.archiveEligible else { throw CocoaError(.fileReadNoSuchFile) }
         return (value, try RenderedSnapshot.decode(value.snapshot))
     }
+    public func stableSave(_ id: UUID) async -> SavedSession? {
+        try? await worker.load(id)
+    }
+    public func abandonPending() async {
+        pending = nil; error = nil
+        if writing { try? await flush() }
+        pending = nil; error = nil
+    }
+    public func archiveStable(_ id: UUID) async throws {
+        await abandonPending()
+        try await worker.archive(id)
+    }
     public func archive(_ id: UUID) async throws {
         try await flush()
         try await worker.archive(id)

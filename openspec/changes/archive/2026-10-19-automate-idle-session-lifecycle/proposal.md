@@ -29,4 +29,4 @@ None.
 
 ## Impact
 
-Planning only at present. Implementation affects the local native macOS app, tests, and build/run documentation. The repository currently has no application code or durable main specs; later capabilities assume earlier changes have been implemented and archived in sequence. Reconcile later deltas with the resulting main specs before applying them. Preserve kitty and user shell configuration.
+Implementation affects the native macOS app, session lifecycle and persistence, shell input indication, tests, and verification documentation. Activity tracking, durable completed-command checkpoints, and archive reopening are supplied by the implemented predecessors. Preserve kitty and user shell configuration. Draft capture and the five-minute grace period remain in the following change.

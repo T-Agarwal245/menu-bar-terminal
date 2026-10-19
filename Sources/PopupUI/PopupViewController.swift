@@ -64,6 +64,7 @@ import TerminalCore
 }
 
 @MainActor public final class PopupViewController: NSViewController {
+    private let keepIdleButton = NSButton(checkboxWithTitle: "Keep idle", target: nil, action: nil)
     public var onShortcut: ((Shortcut) -> Void)?
     public var onNewSession: (() -> Void)?
     private let newSessionButton = NSButton(title: "New session", target: nil, action: nil)
@@ -253,7 +254,9 @@ import TerminalCore
         let navigation = NSStackView(views: [reopenButton, historyButton])
         navigation.orientation = .vertical
         navigation.spacing = 4
-        let footer = NSStackView(views: [newSessionButton, archiveButton, retryButton, quitButton])
+        keepIdleButton.target = self
+        keepIdleButton.action = #selector(toggleKeepIdle)
+        let footer = NSStackView(views: [newSessionButton, archiveButton, retryButton, keepIdleButton, quitButton])
         footer.spacing = 12
         activityLabel.font = .systemFont(ofSize: 11)
         activityLabel.textColor = .secondaryLabelColor
@@ -324,6 +327,7 @@ import TerminalCore
     }
 
     public func showActivity(_ text: String) {
+        keepIdleButton.state = terminal?.keepIdle == true ? .on : .off
         activityLabel.stringValue = text
         activityLabel.toolTip = text
     }
@@ -336,7 +340,7 @@ import TerminalCore
         _ = view
         view.layoutSubtreeIfNeeded()
         if !isShowingHistory { terminal?.attach(to: terminalContainer) }
-        terminal?.start()
+        if !isShowingHistory { terminal?.openTerminal() }
     }
 
     public func showNotice(_ text: String) {
@@ -373,6 +377,7 @@ import TerminalCore
         _ = view
         guard !isShowingHistory else { return }
         isShowingHistory = true
+        terminal?.hideTerminalView()
         terminal?.detach()
         historyScroll.isHidden = false
         historyButton.title = "Back"
@@ -383,8 +388,9 @@ import TerminalCore
         isShowingHistory = false
         historyScroll.isHidden = true
         historyButton.title = "History"
-        if view.window != nil { terminal?.attach(to: terminalContainer); terminal?.focus() }
+        if view.window != nil { terminal?.openTerminal(); terminal?.attach(to: terminalContainer); terminal?.focus() }
     }
+    @objc private func toggleKeepIdle() { terminal?.keepIdle = keepIdleButton.state == .on }
     @objc private func openHistory() { if isShowingHistory { showTerminal() } else { onHistory?() } }
     @objc private func reopenLast() { onReopenLast?() }
     @objc private func archiveSession() { onArchive?() }

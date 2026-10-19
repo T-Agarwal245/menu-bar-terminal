@@ -40,7 +40,7 @@ import TerminalCore
     private var reopenedSnapshot: RenderedSnapshot?
     private var startupDirectory = NSHomeDirectory()
     public var logicalIdentity: UUID { archiveIdentity ?? session.identity }
-    public var hasCompletedState: Bool { session.lastCommand != nil || reopened?.archiveEligible == true }
+    public var hasCompletedState: Bool { dismissalPhase != .closed && (session.lastCommand != nil || reopened?.archiveEligible == true) }
     public var onHistoryChanged: (() -> Void)?
     public private(set) var lastNotice: String?
     public var onNotice: ((String) -> Void)?
@@ -60,21 +60,94 @@ import TerminalCore
         persistence.checkpoint(id: id, snapshot: captureSnapshot(), record: session.lastCommand,
                                directory: session.currentDirectory, archived: archived)
     }
+    public enum DismissalPhase { case ready, saving, closing, closed }
+    public private(set) var dismissalPhase: DismissalPhase = .ready
+    public private(set) var terminalVisible = false
+    public private(set) var unreadResult: Int32?
+    public var keepIdle = false { didSet { onStatusChanged?() } }
+    public var onStatusChanged: (() -> Void)?
+    public var onDismissalError: ((UUID, String) -> Void)?
+    public private(set) var failedDismissal: UUID?
+    private var dismissalGeneration = UUID()
+    public var statusText: String {
+        let result = unreadResult.map { $0 == 0 ? "Completed, unread" : "Failed, unread" }
+        let completed = session.activity == .idle ? session.lastCommand.map { $0.exitStatus == 0 ? "Completed successfully" : "Command failed" } : nil
+        return [result ?? completed ?? session.activityExplanation, keepIdle ? "Keep idle" : nil,
+                session.currentDirectory.isEmpty ? nil : session.currentDirectory].compactMap { $0 }.joined(separator: " · ")
+    }
+    public func openTerminal() {
+        terminalVisible = true
+        dismissalGeneration = UUID()
+        unreadResult = nil
+        if dismissalPhase == .closed { dismissalPhase = .ready; rebuildAndStart() }
+        else if dismissalPhase != .closing { start() }
+        onStatusChanged?()
+    }
+    public func hideTerminalView() { terminalVisible = false }
     public func saveOnHide() {
+        terminalVisible = false
         session.refreshActivity()
-        guard session.activity == .idle, session.pid > 0, !pendingReplacementAfterExit,
+        guard dismissalPhase == .ready, session.activity == .idle,
+              session.promptInputEmpty == true, !keepIdle, unreadResult == nil,
+              session.pid > 0, !pendingReplacementAfterExit,
               !savingTransition, !savingHide, !stopped else { return }
         let identity = session.identity
-        savingHide = true
+        let generation = UUID(); dismissalGeneration = generation
+        dismissalPhase = .saving; savingHide = true
         Task {
             defer { savingHide = false }
             do {
                 try await session.synchronizeCompletedOutput()
+                saveCurrent()
+                try await persistence?.flush()
                 session.refreshActivity()
-                if session.identity == identity && session.activity == .idle && !savingTransition && !stopped {
-                    saveCurrent()
+                guard session.identity == identity, dismissalGeneration == generation,
+                      !terminalVisible, !keepIdle, session.activity == .idle,
+                      session.promptInputEmpty == true, !savingTransition, !stopped else {
+                    dismissalPhase = .ready; return
                 }
-            } catch { persistence?.onError?(error.localizedDescription) }
+                // Freeze input while committing archival; reopening can still cancel retirement.
+                savingTransition = true
+                if hasCompletedState { try await persistence?.archive(logicalIdentity) }
+                else { try await persistence?.discardUnusedCheckpoint(logicalIdentity) }
+                savingTransition = false
+                session.refreshActivity()
+                guard dismissalGeneration == generation, !terminalVisible, !keepIdle,
+                      session.activity == .idle, session.promptInputEmpty == true else {
+                    dismissalPhase = .ready; return
+                }
+                await retireDismissedSession()
+            } catch {
+                savingTransition = false; dismissalPhase = .ready
+                guard session.identity == identity, dismissalGeneration == generation, !stopped else { return }
+                failedDismissal = identity
+                onDismissalError?(identity, error.localizedDescription)
+            }
+        }
+    }
+    private func retireDismissedSession() async {
+        dismissalPhase = .closing; savingTransition = true
+        await withCheckedContinuation { continuation in session.stop { continuation.resume() } }
+        savingTransition = false; dismissalPhase = .closed; failedDismissal = nil
+        archiveIdentity = UUID(); reopened = nil; reopenedSnapshot = nil
+        keepIdle = false; onHistoryChanged?(); onStatusChanged?()
+        if terminalVisible && !stopped { dismissalPhase = .ready; rebuildAndStart() }
+    }
+    public enum DismissalChoice { case keepIdle, stableSave, discard }
+    public func resolveDismissalFailure(_ choice: DismissalChoice, identity: UUID) async {
+        guard identity == session.identity, failedDismissal == identity, !stopped else { return }
+        if choice == .keepIdle {
+            failedDismissal = nil; keepIdle = true; return
+        }
+        savingTransition = true
+        do {
+            if choice == .stableSave { try await persistence?.archiveStable(logicalIdentity) }
+            else { await persistence?.abandonPending() }
+            guard identity == session.identity else { savingTransition = false; return }
+            await retireDismissedSession()
+        } catch {
+            savingTransition = false
+            onDismissalError?(identity, error.localizedDescription)
         }
     }
     public func retrySave() {
@@ -116,6 +189,7 @@ import TerminalCore
     public override init() {
         super.init()
         makeTerminal()
+        session.onActivity = { [weak self] in self?.onStatusChanged?() }
         session.onOutput = { [weak self] bytes in
             guard let self else { return }
             if isAttached {
@@ -136,12 +210,16 @@ import TerminalCore
         }
         session.onBackgroundWorkCompleted = { [weak self] in
             guard let self, !stopped, !savingTransition, !isReplacing, !pendingReplacementAfterExit else { return }
+            if !terminalVisible { unreadResult = session.lastCommand?.exitStatus }
+            onStatusChanged?()
             persistence?.checkpoint(id: logicalIdentity,
                 snapshot: .capture(terminalView, atIdlePrompt: false), record: session.lastCommand,
                 directory: session.currentDirectory)
         }
         session.onCommandCompleted = { [weak self] record in
             guard let self, !stopped, (!savingTransition || completingBeforeQuit), (!isReplacing || completingBeforeQuit), !pendingReplacementAfterExit else { return }
+            if !terminalVisible { unreadResult = record.exitStatus }
+            onStatusChanged?()
             persistence?.checkpoint(id: logicalIdentity,
                 snapshot: .capture(terminalView, atIdlePrompt: true), record: record, directory: record.directory)
         }
@@ -178,6 +256,8 @@ import TerminalCore
 
     /// Both explicit replacement and shell exit rebuild through this owner.
     private func rebuildAndStart() {
+        dismissalPhase = .ready
+        keepIdle = false; unreadResult = nil; failedDismissal = nil
         archiveIdentity = nil; reopened = nil; reopenedSnapshot = nil; startupDirectory = NSHomeDirectory()
         onHistoryChanged?()
         let host = container
@@ -189,6 +269,7 @@ import TerminalCore
     }
 
     public func replaceSession() {
+        if dismissalPhase == .closed { openTerminal(); return }
         guard !stopped, !isReplacing, !savingTransition else { return }
         if pendingReplacementAfterExit { retrySave(); return }
         // Freeze immediately, so repeated clicks cannot schedule a second switch.
@@ -208,7 +289,7 @@ import TerminalCore
                               expectedCompletions: Int? = nil) async throws {
         guard !stopped, !isReplacing, !savingTransition, session.identity == expectedIdentity else { return }
         session.refreshActivity()
-        if requiresIdle && session.activity != .idle { throw CocoaError(.userCancelled) }
+        if requiresIdle && (session.activity != .idle || session.promptInputEmpty != true) { throw CocoaError(.userCancelled) }
         if let expectedActivity,
            session.activity != expectedActivity || session.currentCommand != expectedCommand ||
             persistence?.capturedCompletions != expectedCompletions { throw CocoaError(.userCancelled) }
@@ -224,7 +305,7 @@ import TerminalCore
             completingBeforeQuit = false
             session.refreshActivity()
             guard session.identity == expectedIdentity,
-                  !requiresIdle || session.activity == .idle else { throw CocoaError(.userCancelled) }
+                  !requiresIdle || (session.activity == .idle && session.promptInputEmpty == true) else { throw CocoaError(.userCancelled) }
             // Resolve completion writes before marking their durable state archived.
             try await persistence?.flush()
             if session.activity == .idle && hasCompletedState {
@@ -239,8 +320,10 @@ import TerminalCore
         }
         await withCheckedContinuation { continuation in session.stop { continuation.resume() } }
         guard !stopped else { return }
+        dismissalPhase = .ready
         let host = container
         detach(); makeTerminal()
+        keepIdle = false; unreadResult = nil; failedDismissal = nil
         archiveIdentity = target?.0.id; reopened = target?.0; reopenedSnapshot = target?.1
         startupDirectory = target?.0.directory ?? NSHomeDirectory()
         lastNotice = nil

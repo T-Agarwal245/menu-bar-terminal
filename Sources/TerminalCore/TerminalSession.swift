@@ -26,6 +26,8 @@ import PTYSupport
     private var startupDeadline: DispatchWorkItem?
     private var shellIdentity: UInt64 = 0
     private var promptReliable = false
+    private var awaitingInputEvidence = false
+    public private(set) var promptInputEmpty: Bool?
     private var atPrompt = false
     private var jobs: [pid_t: UInt64] = [:]
     private var jobMonitors: [pid_t: DispatchSourceProcess] = [:]
@@ -46,7 +48,7 @@ import PTYSupport
         guard pid == 0, isShutdownComplete else { return }
         stopping = false
         identity = UUID()
-        atPrompt = false
+        atPrompt = false; promptInputEmpty = nil
         completions.removeAll(); outputPending.removeAll()
         currentCommand = nil
         lastCommand = nil
@@ -150,7 +152,8 @@ import PTYSupport
             drainActivity()
             // A draft typed while background work runs must remain protected
             // when the final job exits; that exit does not prove an empty prompt.
-            atPrompt = false
+            awaitingInputEvidence = bytes.contains { $0 >= 32 || $0 == 10 || $0 == 13 }
+            atPrompt = false; promptInputEmpty = nil
             if activity == .idle {
                 setActivity(.uncertain, "Input pending; waiting for shell activity.")
             }
@@ -333,7 +336,7 @@ import PTYSupport
 
     public var needsQuitConfirmation: Bool {
         refreshActivity()
-        return pid > 0 && activity != .idle
+        return pid > 0 && (activity != .idle || promptInputEmpty != true)
     }
 
     private func setActivity(_ value: ShellActivity, _ explanation: String) {
@@ -386,7 +389,16 @@ import PTYSupport
         switch fields[1] {
         case "ready":
             setActivity(.starting, "Waiting for the first shell prompt.")
+        case "input:empty", "input:nonempty":
+            guard currentCommand == nil else { return }
+            if fields[1] == "input:empty" && awaitingInputEvidence { return }
+            awaitingInputEvidence = false
+            promptInputEmpty = fields[1] == "input:empty"
+            atPrompt = true
+            updateJobs(fields[6])
         case "start":
+            awaitingInputEvidence = false
+            promptInputEmpty = nil
             atPrompt = false
             currentCommand = fields[5]
             updateJobs(fields[6])
@@ -400,7 +412,8 @@ import PTYSupport
                 }
             }
             currentCommand = nil
-            atPrompt = true
+            awaitingInputEvidence = false
+            atPrompt = true; promptInputEmpty = nil
             updateJobs(fields[6])
         default:
             atPrompt = false
@@ -452,6 +465,10 @@ import PTYSupport
     private func classifyPrompt() {
         guard promptReliable else {
             setActivity(.uncertain, "Job ownership is uncertain; this session will be kept alive.")
+            return
+        }
+        if jobs.isEmpty && promptInputEmpty != true {
+            setActivity(.uncertain, promptInputEmpty == false ? "Unsubmitted input is retained in this shell." : "Waiting for reliable prompt input state.")
             return
         }
         setActivity(jobs.isEmpty ? .idle : .running, jobs.isEmpty

@@ -109,12 +109,15 @@ import TerminalCore
     check(combinedSnapshot.rows.count == 2000 && combined.searchableText.contains("COMBINED_2300") && !combined.searchableText.contains("HISTORY_RED"), "Combined output retains newest 2000 rows")
 
     // First-command replacement must create no archive for the interrupted source.
-    let blankID = terminal.logicalIdentity
     let beforeBlank = try await persistence.savedSessions()
     terminal.saveOnHide()
     try await Task.sleep(for: .milliseconds(100))
     let afterBlankHide = try await persistence.savedSessions()
     check(afterBlankHide == beforeBlank, "Blank idle hide creates no checkpoint")
+    try await awaitCondition("Blank dismissal retires shell") { terminal.dismissalPhase == .closed }
+    terminal.openTerminal()
+    try await awaitCondition("Reopening blank terminal starts fresh") { terminal.session.promptInputEmpty == true }
+    let blankID = terminal.logicalIdentity
     terminal.send("print FIRST_PARTIAL; sleep 30\n")
     try await awaitCondition("First command running") { terminal.session.currentCommand != nil }
     controller.activateArchive(firstID)

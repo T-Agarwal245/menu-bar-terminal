@@ -36,6 +36,14 @@ enum ShellIntegration {
     typeset -ga preexec_functions precmd_functions
     preexec_functions+=(__mbt_preexec)
     precmd_functions+=(__mbt_precmd)
+    autoload -Uz add-zle-hook-widget
+    function __mbt_input {
+      local state=nonempty
+      [[ -z $BUFFER ]] && state=empty
+      __mbt_event "input:$state" 0 ''
+    }
+    add-zle-hook-widget line-init __mbt_input
+    add-zle-hook-widget line-pre-redraw __mbt_input
     __mbt_event ready 0 ''
     """#
 }
