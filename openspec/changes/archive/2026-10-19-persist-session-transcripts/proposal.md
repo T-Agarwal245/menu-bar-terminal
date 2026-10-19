@@ -4,7 +4,8 @@ Working sessions currently have no durable record. Add bounded, failure-aware st
 
 ## What Changes
 
-- The newest 2,000 colored output rows, directory, result, last-command title, and recovery metadata survive restart; failed archival retains the live session.
+- Automatically save the newest 2,000 colored rows and completed-command metadata on every command completion, visible or hidden, without polling or periodic checkpoints. Hiding running work triggers no save.
+- Normal quit during active work warns before terminating it and preserves only the last completed-command save, matching crash/Force Quit recovery content. Save failures use a shared error popup and retain retryable output.
 - Explicit session-shell exit immediately archives the ended session before starting a fresh session, independent of visibility or retention flags; failed saves preserve ended output for retry.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
@@ -33,4 +34,4 @@ None.
 
 ## Impact
 
-Planning only at present. Implementation affects the local native macOS app, tests, and build/run documentation. The repository currently has no application code or durable main specs; later capabilities assume earlier changes have been implemented and archived in sequence. Reconcile later deltas with the resulting main specs before applying them. Preserve kitty and user shell configuration.
+Planning only at present. Implementation affects the local native macOS app, tests, and build/run documentation. Predecessor increments, including the bounded transcript restoration proof, are implemented and archived; persistence remains planned. Reconcile later deltas with the resulting main specs before applying them. Preserve kitty and user shell configuration.

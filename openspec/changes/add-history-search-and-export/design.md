@@ -10,7 +10,7 @@ See proposal.md for motivation, prerequisites, and the completion demonstration.
 
 ## Decisions
 
-### 1. Use SQLite full-text search over incrementally extracted text and paginated metadata/results
+### 1. Use SQLite full-text search over text extracted at save events and paginated metadata/results
 
 Use SQLite full-text search over retained command/output text and paginated metadata/results. Replace index entries transactionally when snapshots change, removing discarded or superseded text. Filter deleted, expired, and live sessions consistently with Reopen last. Never load all transcripts to search.
 

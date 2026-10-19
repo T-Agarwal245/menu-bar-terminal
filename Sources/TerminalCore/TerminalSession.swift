@@ -14,6 +14,12 @@ import PTYSupport
     public private(set) var currentCommand: String?
     public private(set) var lastCommand: CommandRecord?
     public var onActivity: (() -> Void)?
+    public var onCommandCompleted: ((CommandRecord) -> Void)?
+    public var onBackgroundWorkCompleted: (() -> Void)?
+    private var completions: [Int: CommandRecord] = [:]
+    private var outputPending = Data()
+    private var completionWaiters: [CheckedContinuation<Void, Error>] = []
+    private var completionDeadline: DispatchWorkItem?
     private var control: Int32 = -1
     private var controlReader: DispatchSourceRead?
     private var controlBuffer = Data()
@@ -41,6 +47,7 @@ import PTYSupport
         stopping = false
         identity = UUID()
         atPrompt = false
+        completions.removeAll(); outputPending.removeAll()
         currentCommand = nil
         lastCommand = nil
         currentDirectory = directory
@@ -52,6 +59,7 @@ import PTYSupport
         // zsh reads /etc/zshenv first. Restore the inherited ZDOTDIR before sourcing
         // the user's .zshenv, then let zsh itself load .zshrc using the resulting value.
         let startup = """
+        exec {__mbt_display_fd}>&1
         if [[ ${MBT_ZDOTDIR_SET-} == 1 ]]; then
           export ZDOTDIR=$MBT_ZDOTDIR
         else
@@ -182,13 +190,80 @@ import PTYSupport
         var drained = 0
         while drained < limit {
             let count = Darwin.read(master, &buffer, buffer.count)
-            if count > 0 { drained += count; onOutput?(Array(buffer.prefix(count))); continue }
+            if count > 0 { drained += count; deliverOutput(Data(buffer.prefix(count))); continue }
             if count < 0 && errno == EINTR { continue }
             if count == 0 || (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
                 reader?.cancel()
             }
             break
         }
+    }
+
+    // The private FIFO carries metadata; a matching in-stream marker orders
+    // capture before the next command's echo/output, even with pasted commands.
+    private func deliverOutput(_ bytes: Data) {
+        guard let shim else { onOutput?(Array(bytes)); return }
+        let prefix = Data("\u{1b}]777;mbt;\(shim.lastPathComponent);".utf8)
+        outputPending.append(bytes)
+        while !outputPending.isEmpty {
+            if let range = outputPending.range(of: prefix) {
+                if range.lowerBound > outputPending.startIndex {
+                    onOutput?(Array(outputPending[..<range.lowerBound]))
+                    outputPending.removeSubrange(..<range.lowerBound)
+                }
+                guard let end = outputPending.firstIndex(of: 7) else {
+                    if outputPending.count > prefix.count + 24 {
+                        onOutput?(Array(outputPending.prefix(1))); outputPending.removeFirst(); continue
+                    }
+                    return
+                }
+                let number = Int(String(decoding: outputPending.dropFirst(prefix.count).prefix(end - outputPending.startIndex - prefix.count), as: UTF8.self))
+                outputPending.removeSubrange(...end)
+                drainActivity()
+                if let number, let record = completions.removeValue(forKey: number), !stopping {
+                    onCommandCompleted?(record)
+                }
+                if completions.isEmpty {
+                    finishCompletionWaiters()
+                }
+            } else {
+                var retained = min(prefix.count - 1, outputPending.count)
+                while retained > 0 && outputPending.suffix(retained) != prefix.prefix(retained) { retained -= 1 }
+                let count = outputPending.count - retained
+                if count > 0 { onOutput?(Array(outputPending.prefix(count))); outputPending.removeFirst(count) }
+                return
+            }
+        }
+    }
+
+    /// An event-driven barrier for metadata already received ahead of PTY bytes.
+    public func synchronizeCompletedOutput() async throws {
+        drainActivity()
+        drainAvailableOutput()
+        if !completions.isEmpty {
+            try await withCheckedThrowingContinuation { completionWaiters.append($0)
+                if completionDeadline == nil {
+                    let deadline = DispatchWorkItem { [weak self] in
+                        self?.finishCompletionWaiters(error: TranscriptStore.StoreError(message:
+                            "Completed-command output could not be synchronized. The previous save is intact."))
+                    }
+                    completionDeadline = deadline
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: deadline)
+                }
+            }
+        }
+    }
+    private func finishCompletionWaiters(error: Error? = nil) {
+        completionDeadline?.cancel(); completionDeadline = nil
+        let waiting = completionWaiters; completionWaiters.removeAll()
+        for waiter in waiting {
+            if let error { waiter.resume(throwing: error) } else { waiter.resume() }
+        }
+    }
+
+    public func drainAvailableOutput() {
+        let available = master >= 0 ? terminal_available(master) : 0
+        drain(limit: max(16_384, Int(available)))
     }
 
     private func childExited() {
@@ -218,6 +293,7 @@ import PTYSupport
         guard pid > 0 else {
             closeDescriptors(); removeShim(); finishStop(); return
         }
+        drainAvailableOutput()
         drainActivity()
         let shell = pid
         let paused = jobs.filter { terminal_process_stopped($0.key) != 0 }
@@ -315,9 +391,13 @@ import PTYSupport
             currentCommand = fields[5]
             updateJobs(fields[6])
             setActivity(.running, "A command is running or waiting for input.")
-        case "prompt":
+        case let kind where kind.hasPrefix("prompt:"):
             if !fields[5].isEmpty, let result = Int32(fields[3]) {
                 lastCommand = CommandRecord(text: fields[5], directory: currentDirectory, exitStatus: result)
+                if let sequence = Int(fields[1].dropFirst(7)) {
+                    completions[sequence] = lastCommand
+                    if completions.count > 4096 { completions.removeAll() }
+                }
             }
             currentCommand = nil
             atPrompt = true
@@ -355,6 +435,10 @@ import PTYSupport
                     jobs.removeValue(forKey: jobPID)
                     jobMonitors.removeValue(forKey: jobPID)?.cancel()
                     if atPrompt { classifyPrompt() }
+                    if jobs.isEmpty && atPrompt && !stopping {
+                        drainAvailableOutput()
+                        onBackgroundWorkCompleted?()
+                    }
                 }
                 jobMonitors[jobPID] = source
                 source.activate()
@@ -384,6 +468,8 @@ import PTYSupport
         } else if control >= 0 { Darwin.close(control) }
         control = -1
         controlBuffer.removeAll()
+        completions.removeAll()
+        finishCompletionWaiters()
         reader?.cancel(); reader = nil
         writer?.cancel(); writer = nil
         child?.cancel(); child = nil

@@ -4,6 +4,8 @@ import CoreGraphics
 import PopupUI
 import TerminalCore
 
+let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathComponent("popup-storage-\(UUID())")
+
 // Native integration checks run in a GUI login session, using local test events.
 @MainActor func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     guard condition() else { fputs("FAIL: \(message)\n", stderr); exit(1) }
@@ -28,6 +30,7 @@ import TerminalCore
 
 @MainActor func runChecks() async throws {
     let app = NSApplication.shared
+    defer { try? FileManager.default.removeItem(at: popupStorageRoot) }
     if let option = CommandLine.arguments.firstIndex(of: "--transcript-measure"),
        CommandLine.arguments.indices.contains(option + 1),
        let count = Int(CommandLine.arguments[option + 1]), count >= 2_000 {
@@ -35,13 +38,30 @@ import TerminalCore
         print("PASS: Native popup integration checks complete")
         return
     }
+    if let index = CommandLine.arguments.firstIndex(of: "--persistence-abrupt-fixture"),
+       CommandLine.arguments.indices.contains(index + 2) {
+        try await abruptPersistenceFixture(root: URL(fileURLWithPath: CommandLine.arguments[index + 1]),
+                                           running: CommandLine.arguments[index + 2] == "running")
+        return
+    }
     let suite = "MenuBarTerminal.PopupChecks.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
-    let controller = AppController(defaults: defaults)
+    let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot)
     controller.start()
+    if CommandLine.arguments.contains("--persistence-only") {
+        try await checkPersistence(controller)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--transcript-only") {
         try await checkTranscript(controller)
         defaults.removePersistentDomain(forName: suite)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
+    if CommandLine.arguments.contains("--terminal-only") {
+        try await checkTerminal(controller)
+        controller.stop()
         print("PASS: Native popup integration checks complete")
         return
     }
@@ -131,7 +151,7 @@ import TerminalCore
     try reader.run()
     reader.waitUntilExit()
     check(reader.terminationStatus == 0, "Saved shortcut survives a separate-process read")
-    let relaunched = AppController(defaults: UserDefaults(suiteName: suite)!)
+    let relaunched = AppController(defaults: UserDefaults(suiteName: suite)!, storageRoot: popupStorageRoot)
     relaunched.start()
     check(relaunched.shortcuts.current == custom && relaunched.shortcuts.isRegistered, "Saved shortcut registers after controller restart")
     relaunched.togglePopup()
@@ -139,7 +159,7 @@ import TerminalCore
     try await Task.sleep(for: .milliseconds(300))
     check(relaunched.popover.isShown, "Repeated startup input does not cancel the pending opening")
     relaunched.stop()
-    let cancelled = AppController(defaults: defaults)
+    let cancelled = AppController(defaults: defaults, storageRoot: popupStorageRoot)
     cancelled.start()
     cancelled.showPopup()
     cancelled.stop()
@@ -194,9 +214,15 @@ import TerminalCore
     } else {
         check(NSApp.mainMenu?.performKeyEquivalent(with: event) == true, "Command–V dispatches through the native menu")
     }
-    try await awaitCondition("Clipboard bytes reach the PTY with correct Unicode, newlines, and paste framing") {
-        (try? Data(contentsOf: file)) == expected
+    let pasteDeadline = ContinuousClock.now + .seconds(10)
+    while (try? Data(contentsOf: file)) != expected, ContinuousClock.now < pasteDeadline {
+        try await Task.sleep(for: .milliseconds(25))
     }
+    let received = try? Data(contentsOf: file)
+    if received != expected {
+        print("Paste diagnostic: received=\(received.map { Array($0) } ?? []) expected=\(Array(expected)) active=\(NSApp.isActive) key=\(String(describing: NSApp.keyWindow)) responder=\(String(describing: controller.content.view.window?.firstResponder))")
+    }
+    check(received == expected, "Clipboard bytes reach the PTY with correct Unicode, newlines, and paste framing")
     try await awaitCondition("Paste fixture completes") { terminal.displayText.contains("PASTE_DONE_\(token)") }
     check(controller.popover.isShown && controller.content.view.window?.firstResponder === terminal.terminalView,
           "Pasting preserves popup visibility and terminal focus")
@@ -292,7 +318,7 @@ import TerminalCore
 }
 
 @MainActor func checkQuitApproval(_ defaults: UserDefaults) async throws {
-    let idle = AppController(defaults: defaults)
+    let idle = AppController(defaults: defaults, storageRoot: popupStorageRoot)
     idle.start(); idle.terminal.start()
     try await awaitCondition("Idle quit fixture reaches prompt") { idle.terminal.session.activity == .idle }
     idle.confirmQuit = { check(false, "Idle quit must not ask"); return false }
@@ -301,7 +327,7 @@ import TerminalCore
     check(idle.applicationShouldTerminate(NSApp) == .terminateLater, "Reliably idle quit proceeds without confirmation")
     try await awaitCondition("Idle quit reaps its shell before completing") { idleReplied }
     idle.stop()
-    let running = AppController(defaults: defaults)
+    let running = AppController(defaults: defaults, storageRoot: popupStorageRoot)
     running.start(); running.terminal.start()
     try await awaitCondition("Active quit fixture reaches prompt") { running.terminal.session.activity == .idle }
     running.terminal.send("sleep 30\n")
@@ -320,7 +346,7 @@ import TerminalCore
     NSApp.delegate = previousDelegate
     try await awaitCondition("Approved quit reaps the shell without replacement") { activeReplied && running.terminal.session.pid == 0 }
     running.stop()
-    let starting = AppController(defaults: defaults)
+    let starting = AppController(defaults: defaults, storageRoot: popupStorageRoot)
     starting.start(); starting.terminal.start()
     starting.confirmQuit = { false }
     check(starting.applicationShouldTerminate(NSApp) == .terminateCancel && starting.terminal.session.pid > 0,

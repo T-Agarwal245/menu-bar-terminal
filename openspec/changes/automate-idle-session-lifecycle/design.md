@@ -20,7 +20,7 @@ Add a minimal additive ZLE empty/nonempty-buffer indication in this increment, p
 
 ### 3. Hidden completion retains the shell until its terminal is opened and later dismissed idle
 
-Hidden completion retains the shell until its terminal is opened and later dismissed idle. Keep idle is per-session and never inherited by a new session. Display combined icon state plus text; History browsing alone does not acknowledge completion.
+Hiding running work does not save or stop it. Command completion automatically saves its bounded output and metadata through the persistence contract, even while hidden; failures show the shared save-error popup. Hidden completion retains the shell until its terminal is opened and later dismissed idle. Keep idle is per-session and never inherited by a new session. Display combined icon state plus text; History browsing alone does not acknowledge completion.
 
 ### 4. Keep explicit exit separate from dismissal
 

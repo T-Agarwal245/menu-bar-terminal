@@ -29,12 +29,13 @@ stderr_file="$(mktemp -t menu-bar-popup-stderr)"
 : > "$stdout_file"
 : > "$stderr_file"
 # Launch as a real accessory bundle, not as a foreground command-line process.
-open -n -W --stdout "$stdout_file" --stderr "$stderr_file" "$bundle" --args "$@"
+launch_status=0
+open -n -W --stdout "$stdout_file" --stderr "$stderr_file" "$bundle" --args "$@" || launch_status=$?
 cp "$stdout_file" "$project_dir/.build/popup-checks.stdout"
 cp "$stderr_file" "$project_dir/.build/popup-checks.stderr"
 cat "$stdout_file"
 cat "$stderr_file" >&2
-if ! /usr/bin/grep -q '^PASS: Native popup integration checks complete$' "$stdout_file"; then
+if [ "$launch_status" -ne 0 ] || ! /usr/bin/grep -q '^PASS: Native popup integration checks complete$' "$stdout_file"; then
     echo "Native app-bundle checks failed; inspect .build/popup-checks.stderr." >&2
     exit 1
 fi

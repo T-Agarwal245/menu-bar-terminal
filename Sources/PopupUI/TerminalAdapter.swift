@@ -34,6 +34,69 @@ import TerminalCore
     private weak var container: NSView?
     public var onError: ((String) -> Void)?
     public static let scrollbackLimit = 2_000
+    public var persistence: SessionPersistence?
+    private var archiveIdentity: UUID?
+    private var pendingReplacementAfterExit = false
+    private var savingTransition = false
+    private var completingBeforeQuit = false
+    private var savingHide = false
+    public var isSavingTransition: Bool { savingTransition }
+    private func saveCurrent(archived: Bool = false) {
+        guard let persistence else { return }
+        let id = archiveIdentity ?? session.identity
+        persistence.checkpoint(id: id, snapshot: captureSnapshot(), record: session.lastCommand,
+                               directory: session.currentDirectory, archived: archived)
+    }
+    public func saveOnHide() {
+        session.refreshActivity()
+        guard session.activity == .idle, session.pid > 0, !pendingReplacementAfterExit,
+              !savingTransition, !savingHide, !stopped else { return }
+        let identity = session.identity
+        savingHide = true
+        Task {
+            defer { savingHide = false }
+            do {
+                try await session.synchronizeCompletedOutput()
+                session.refreshActivity()
+                if session.identity == identity && session.activity == .idle && !savingTransition && !stopped {
+                    saveCurrent()
+                }
+            } catch { persistence?.onError?(error.localizedDescription) }
+        }
+    }
+    public func retrySave() {
+        persistence?.retry()
+        if pendingReplacementAfterExit { finishExitedSession() }
+    }
+    public func prepareQuit() async throws {
+        savingTransition = true; completingBeforeQuit = true
+        do {
+            try await session.synchronizeCompletedOutput()
+            completingBeforeQuit = false
+            session.refreshActivity()
+            if session.activity == .idle && session.pid > 0 { saveCurrent() }
+            try await persistence?.flush()
+            // Remain frozen until stop completes; a second quit cannot bypass saving.
+        } catch {
+            savingTransition = false; completingBeforeQuit = false
+            throw error
+        }
+    }
+    private func finishExitedSession() {
+        guard !savingTransition else { return }
+        savingTransition = true
+        Task {
+            do {
+                try await persistence?.flush()
+                pendingReplacementAfterExit = false
+                if !stopped { rebuildAndStart() }
+                isReplacing = false; savingTransition = false; onReplacementState?(false)
+            } catch {
+                savingTransition = false; isReplacing = false
+                onReplacementState?(false)
+            }
+        }
+    }
 
     public override init() {
         super.init()
@@ -48,9 +111,24 @@ import TerminalCore
             }
         }
         session.onExit = { [weak self] _ in
-            guard let self, !stopped else { return }
+            guard let self, !stopped, !savingTransition else { return }
             guard !isReplacing else { return }
-            rebuildAndStart()
+            archiveIdentity = session.identity
+            saveCurrent(archived: true)
+            pendingReplacementAfterExit = true
+            isReplacing = true; onReplacementState?(true)
+            finishExitedSession()
+        }
+        session.onBackgroundWorkCompleted = { [weak self] in
+            guard let self, !stopped, !savingTransition, !isReplacing, !pendingReplacementAfterExit else { return }
+            persistence?.checkpoint(id: session.identity,
+                snapshot: .capture(terminalView, atIdlePrompt: false), record: session.lastCommand,
+                directory: session.currentDirectory)
+        }
+        session.onCommandCompleted = { [weak self] record in
+            guard let self, !stopped, (!savingTransition || completingBeforeQuit), !isReplacing, !pendingReplacementAfterExit else { return }
+            persistence?.checkpoint(id: session.identity,
+                snapshot: .capture(terminalView, atIdlePrompt: true), record: record, directory: record.directory)
         }
     }
 
@@ -86,6 +164,7 @@ import TerminalCore
 
     /// Both explicit replacement and shell exit rebuild through this owner.
     private func rebuildAndStart() {
+        archiveIdentity = nil
         let host = container
         detach()
         makeTerminal()
@@ -95,14 +174,25 @@ import TerminalCore
     }
 
     public func replaceSession() {
-        guard !stopped, !isReplacing else { return }
-        isReplacing = true
+        guard !stopped, !isReplacing, !savingTransition else { return }
+        if pendingReplacementAfterExit { retrySave(); return }
+        isReplacing = true; savingTransition = true
+        archiveIdentity = session.identity
         onReplacementState?(true)
-        session.stop { [weak self] in
-            guard let self else { return }
-            if !stopped { rebuildAndStart() }
-            isReplacing = false
-            onReplacementState?(false)
+        session.drainAvailableOutput()
+        saveCurrent()
+        Task { [self] in
+            do { try await persistence?.flush() }
+            catch {
+                isReplacing = false; savingTransition = false; onReplacementState?(false); return
+            }
+            session.stop { [weak self] in
+                guard let self else { return }
+                saveCurrent(archived: true)
+                pendingReplacementAfterExit = true
+                savingTransition = false
+                finishExitedSession()
+            }
         }
     }
 
@@ -127,11 +217,14 @@ import TerminalCore
     }
 
     public func focus() { terminalView.window?.makeFirstResponder(terminalView) }
-    public func stop(completion: (@MainActor () -> Void)? = nil) { stopped = true; detach(); session.stop(completion: completion) }
+    public func stop(completion: (@MainActor () -> Void)? = nil) {
+        stopped = true; detach()
+        session.stop { [weak self] in self?.savingTransition = false; completion?() }
+    }
     public func captureSnapshot() -> RenderedSnapshot { .capture(terminalView, atIdlePrompt: session.activity == .idle) }
     public var displayText: String { String(decoding: terminal.getBufferAsData(), as: UTF8.self) }
     public var dimensions: (cols: Int, rows: Int) { (terminal.cols, terminal.rows) }
-    public func send(_ text: String) { session.send(Array(text.utf8)) }
+    public func send(_ text: String) { if !savingTransition && !isReplacing { session.send(Array(text.utf8)) } }
 
     // Parser callbacks are delivered only while a renderer is attached. Responses
     // to terminal queries continue to reach the PTY while hidden.
@@ -160,7 +253,9 @@ import TerminalCore
         if isAttached { terminalView.setCursorColor(source: source, color: color, textColor: nil) }
     }
     public func sizeChanged(source: Terminal) { session.resize(cols: source.cols, rows: source.rows) }
-    public func send(source: TerminalView, data: ArraySlice<UInt8>) { session.send(Array(data)) }
+    public func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        if !savingTransition && !isReplacing { session.send(Array(data)) }
+    }
     public func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) { session.resize(cols: newCols, rows: newRows) }
     public func setTerminalTitle(source: TerminalView, title: String) {}
     public func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}

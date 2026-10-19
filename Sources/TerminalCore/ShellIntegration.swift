@@ -9,6 +9,7 @@ enum ShellIntegration {
     sysopen -w -o cloexec,nonblock -u __mbt_fd -- "$__mbt_root/activity" || return
     typeset -g __mbt_token="${__mbt_root:t}"
     typeset -g __mbt_command=''
+    typeset -gi __mbt_sequence=0
     function __mbt_event {
       local kind=$1 result=$2 command=$3 jobs='' state
       if (( ! ${+jobstates} )); then kind=uncertain; fi
@@ -20,13 +21,14 @@ enum ShellIntegration {
       local result=$?
       __mbt_command=$1
       __mbt_event start "$result" "$1"
-      builtin printf '\e]133;C\a'
+      builtin printf '\e]133;C\a' >&$__mbt_display_fd
       return 0
     }
     function __mbt_precmd {
       local result=$?
-      __mbt_event prompt "$result" "$__mbt_command"
-      builtin printf '\e]133;P;k=i\a'
+      (( ++__mbt_sequence ))
+      __mbt_event "prompt:$__mbt_sequence" "$result" "$__mbt_command"
+      builtin printf '\e]133;P;k=i\a\e]777;mbt;%s;%s\a' "$__mbt_token" "$__mbt_sequence" >&$__mbt_display_fd
       __mbt_command=''
       return 0
     }

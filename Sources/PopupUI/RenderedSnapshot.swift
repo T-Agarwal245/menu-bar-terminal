@@ -2,9 +2,9 @@ import AppKit
 import SwiftTerm
 
 /// Output-only boundary: no terminal controls, shell identity, jobs or environment.
-public struct RenderedSnapshot: Equatable, Sendable {
+public struct RenderedSnapshot: Equatable, Sendable, Codable {
     public static let rowLimit = 2_000
-    public struct RGB: Equatable, Sendable {
+    public struct RGB: Equatable, Sendable, Codable {
         public let red, green, blue: UInt16
         public init(red: UInt16, green: UInt16, blue: UInt16) {
             self.red = red; self.green = green; self.blue = blue
@@ -18,7 +18,7 @@ public struct RenderedSnapshot: Equatable, Sendable {
         var native: NSColor { NSColor(srgbRed: Double(red) / 65535, green: Double(green) / 65535,
                                      blue: Double(blue) / 65535, alpha: 1) }
     }
-    public struct Run: Equatable, Sendable {
+    public struct Run: Equatable, Sendable, Codable {
         public let text: String
         public let foreground, background: RGB
         public init(text: String, foreground: RGB, background: RGB) {
@@ -30,7 +30,7 @@ public struct RenderedSnapshot: Equatable, Sendable {
             self.foreground = foreground; self.background = background
         }
     }
-    public struct Row: Equatable, Sendable {
+    public struct Row: Equatable, Sendable, Codable {
         public let runs: [Run]
         public let usedColumns: Int?
         public let isWrapped: Bool
@@ -61,6 +61,10 @@ public struct RenderedSnapshot: Equatable, Sendable {
         view.prepareRenderedSnapshot()
         let count = terminal.renderedSnapshotRowCount
         var rows: [Row] = []; rows.reserveCapacity(min(count, rowLimit))
+        // A snapshot sees one fixed palette. Adjacent cells commonly share an
+        // attribute, so avoid repeating AppKit color resolution for every column.
+        var resolvedAttribute: Attribute?
+        var resolvedPair: (RGB, RGB)?
         for index in max(0, count - rowLimit)..<count {
             guard let line = terminal.bufferLine(atRow: index) else { continue }
             var runs: [Run] = []
@@ -70,8 +74,14 @@ public struct RenderedSnapshot: Equatable, Sendable {
                 let cell = line[col]
                 // Wide-character continuation cells occupy columns, not extra text.
                 if cell.width == 0 { continue }
-                let colors = view.renderedSnapshotColors(for: cell.attribute)
-                let pair = (RGB(colors.foreground), RGB(colors.background))
+                let pair: (RGB, RGB)
+                if resolvedAttribute == cell.attribute, let cached = resolvedPair {
+                    pair = cached
+                } else {
+                    let colors = view.renderedSnapshotColors(for: cell.attribute)
+                    pair = (RGB(colors.foreground), RGB(colors.background))
+                    resolvedAttribute = cell.attribute; resolvedPair = pair
+                }
                 if let previous, previous.0 != pair.0 || previous.1 != pair.1 {
                     runs.append(Run(text: text, foreground: previous.0, background: previous.1)); text = ""
                 }
@@ -94,6 +104,37 @@ public struct RenderedSnapshot: Equatable, Sendable {
         let lastContent = rows.lastIndex { ($0.usedColumns ?? 0) > 0 }.map { start + $0 + 1 } ?? start
         let boundary = origin ?? max(lastContent, terminal.renderedSnapshotCursorRow + (terminal.buffer.x > 0 ? 1 : 0))
         result.continuationRow = max(0, min(result.rows.count, boundary - max(0, count - rowLimit)))
+        return result
+    }
+
+    public func encoded() throws -> Data {
+        try JSONEncoder().encode(Envelope(version: 1, snapshot: self))
+    }
+    public static func decode(_ data: Data) throws -> Self {
+        let envelope = try JSONDecoder().decode(Envelope.self, from: data)
+        let value = envelope.snapshot
+        guard envelope.version == 1, value.rows.count <= rowLimit,
+              value.continuationRow.map({ (0...value.rows.count).contains($0) }) ?? true,
+              value.rows.allSatisfy({ $0.usedColumns.map { $0 >= 0 } ?? true }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        // Reapply the output-only text boundary rather than trusting decoded strings.
+        var clean = Self(rows: value.rows.map { row in
+            Row(runs: row.runs.map { Run(text: $0.text, foreground: $0.foreground, background: $0.background) },
+                usedColumns: row.usedColumns, isWrapped: row.isWrapped)
+        })
+        clean.continuationRow = value.continuationRow
+        return clean
+    }
+    private struct Envelope: Codable { let version: Int; let snapshot: RenderedSnapshot }
+    public var retainedText: String {
+        var result = ""
+        for (index, row) in rows.prefix(continuationRow ?? rows.count).enumerated() {
+            if index > 0 && !row.isWrapped { result += "\n" }
+            var line = row.text
+            while line.last == " " { line.removeLast() }
+            result += line
+        }
         return result
     }
 

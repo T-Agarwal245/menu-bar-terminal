@@ -8,10 +8,11 @@ let package = Package(
     dependencies: [.package(path: "Vendor/SwiftTerm")],
     targets: [
         .target(name: "PTYSupport"),
-        .target(name: "TerminalCore", dependencies: ["PTYSupport"]),
+        .systemLibrary(name: "CSQLite"),
+        .target(name: "TerminalCore", dependencies: ["PTYSupport", "CSQLite"]),
         .target(name: "PopupUI", dependencies: ["TerminalCore", .product(name: "SwiftTerm", package: "SwiftTerm")]),
         .executableTarget(name: "MenuBarTerminal", dependencies: ["PopupUI"]),
         .executableTarget(name: "PopupChecks", dependencies: ["PopupUI", "TerminalCore"]),
-        .testTarget(name: "TerminalCoreTests", dependencies: ["TerminalCore"])
+        .testTarget(name: "TerminalCoreTests", dependencies: ["TerminalCore", "PopupUI"])
     ]
 )

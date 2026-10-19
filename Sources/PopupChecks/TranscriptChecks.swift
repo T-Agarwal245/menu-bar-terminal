@@ -169,7 +169,7 @@ import TerminalCore
     let checksDefaultsName = "TranscriptChecks.\(UUID())"
     let checksDefaults = UserDefaults(suiteName: checksDefaultsName)!
     defer { checksDefaults.removePersistentDomain(forName: checksDefaultsName) }
-    let checks = AppController(defaults: checksDefaults)
+    let checks = AppController(defaults: checksDefaults, storageRoot: popupStorageRoot)
     checks.start()
     let displayParser = OfflineSnapshotParser(cols: 500, rows: 8)
     displayParser.feed("\u{1b}[31mSaved error\u{1b}[0m\r\nUnicode: 界 café e\u{301} 🐈\r\ntouch '\(marker.path)'\r\nexport TRANSCRIPT_OLD_ONLY=secret\r\nping 127.0.0.1\r\ntraining epoch 49\r\n" + String(repeating: "wide-row-", count: 45))
@@ -209,7 +209,7 @@ import TerminalCore
 
     if CommandLine.arguments.contains("--pause-for-visual-check") {
         // Leave the user a clean, realistic ls continuation rather than test diagnostics.
-        let preview = AppController(defaults: checksDefaults)
+        let preview = AppController(defaults: checksDefaults, storageRoot: popupStorageRoot)
         preview.start()
         preview.terminal.launchSession = {
             let dimensions = preview.terminal.dimensions

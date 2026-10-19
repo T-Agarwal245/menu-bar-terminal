@@ -10,11 +10,11 @@ Dismissing an idle session without Keep idle or an unsubmitted draft SHALL archi
 - **THEN** a fresh session opens
 
 ### Requirement: Hidden command lifetime
-Dismissing a session with an active command SHALL preserve its shell and work. On hidden completion the shell SHALL remain alive until the user opens it and later dismisses it while idle, unless Keep idle or a draft changes dismissal handling. The app SHALL NOT infer completion merely from lack of output or kill background or suspended jobs merely because a prompt is visible.
+Dismissing a session with an active command SHALL preserve its shell and work and SHALL NOT trigger a save. The menu bar SHALL reflect running state. On command completion, output and metadata SHALL be automatically saved without opening or acknowledging the popup; save failure SHALL show the shared error popup and retain retryable output. Saving SHALL NOT itself archive or terminate the shell. On hidden completion the shell SHALL remain alive until the user opens it and later dismisses it while idle, unless Keep idle or a draft changes dismissal handling. The app SHALL NOT infer completion merely from lack of output or kill background or suspended jobs merely because a prompt is visible.
 
 #### Scenario: Continue after hidden completion
 - **WHEN** a long command finishes while hidden and the user later opens the terminal
-- **THEN** its output and original shell are available for another command
+- **THEN** its output has been automatically saved without user inspection and its original shell is available for another command
 - **WHEN** the user dismisses it while safely idle
 - **THEN** it is archived and the shell ends
 

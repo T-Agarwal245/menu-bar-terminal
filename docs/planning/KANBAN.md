@@ -1,6 +1,6 @@
 # Menu Bar Terminal — Kanban
 
-The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; later increments remain **Backlog**. Planning completion does not mean implementation completion.
+The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; persistence is **Archived**, and later increments remain **Backlog**. Planning completion does not mean implementation completion.
 
 [Roadmap, dependencies, and original-scope coverage](docs/planning/README.md) · [Original plan reference](docs/planning/original-build-menu-bar-terminal/proposal.md)
 
@@ -13,7 +13,7 @@ The original single change has been replaced by 13 ordered increments. The popup
 | 03 | [track-shell-jobs-and-ownership](openspec/changes/archive/2026-10-16-track-shell-jobs-and-ownership/tasks.md) | embed-interactive-terminal | 0 | Archived |
 | 04 | [add-new-session-action](../../openspec/changes/archive/2026-10-17-add-new-session-action/tasks.md) | track-shell-jobs-and-ownership | 0 | Archived |
 | 05 | [prove-transcript-continuation](openspec/changes/archive/2026-10-17-prove-transcript-continuation/tasks.md) | add-new-session-action | 0 | Archived |
-| 06 | [persist-session-transcripts](openspec/changes/persist-session-transcripts/tasks.md) | prove-transcript-continuation | 7 | Backlog |
+| 06 | [persist-session-transcripts](openspec/changes/archive/2026-10-19-persist-session-transcripts/tasks.md) | prove-transcript-continuation | 0 | Archived |
 | 07 | [add-history-and-session-reopening](openspec/changes/add-history-and-session-reopening/tasks.md) | persist-session-transcripts | 5 | Backlog |
 | 08 | [automate-idle-session-lifecycle](openspec/changes/automate-idle-session-lifecycle/tasks.md) | add-history-and-session-reopening | 5 | Backlog |
 | 09 | [preserve-drafts-and-grace-period](openspec/changes/preserve-drafts-and-grace-period/tasks.md) | automate-idle-session-lifecycle | 5 | Backlog |
@@ -29,4 +29,4 @@ The original single change has been replaced by 13 ordered increments. The popup
 - **Review / verification:** implementation exists; acceptance checks remain.
 - **Done:** implementation and specified verification pass; archive before dependent work begins.
 
-Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Later increments have not been implemented.
+Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Persistence is implemented, verified, and archived. Later increments have not been implemented.

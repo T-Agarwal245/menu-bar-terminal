@@ -25,6 +25,37 @@ import PTYSupport
         return (session, root)
     }
 
+    func testCompletionBoundariesExcludeNextPastedCommand() async throws {
+        let (session, root) = try fixture()
+        defer { session.stop(); try? FileManager.default.removeItem(at: root) }
+        var output = ""
+        var completions: [(String, String)] = []
+        session.onOutput = { output += String(decoding: $0, as: UTF8.self) }
+        session.onCommandCompleted = { completions.append(($0.text, output)) }
+        try await until { session.activity == .idle }
+        session.send(Array("print FIRST_RESULT\nprint SECOND_RESULT\nsleep 30\n".utf8))
+        try await until { completions.count == 2 && session.currentCommand == "sleep 30" }
+        guard completions.count == 2 else { XCTFail("Missing ordered completion events: \(output)"); return }
+        XCTAssertTrue(completions[0].1.contains("FIRST_RESULT\r\n"))
+        XCTAssertFalse(completions[0].1.contains("SECOND_RESULT\r\n"))
+        XCTAssertTrue(completions[1].1.contains("SECOND_RESULT\r\n"))
+        XCTAssertFalse(completions[1].1.contains("sleep 30\r\n"))
+        XCTAssertFalse(output.contains("777;mbt;"), "Private boundary markers never appear as output")
+    }
+
+    func testCompletionBoundarySurvivesRedirectedShellOutput() async throws {
+        let (session, root) = try fixture()
+        defer { session.stop(); try? FileManager.default.removeItem(at: root) }
+        var commands: [String] = []
+        session.onCommandCompleted = { commands.append($0.text) }
+        try await until { session.activity == .idle }
+        session.send(Array("exec >/dev/null\n".utf8))
+        try await until { commands.contains("exec >/dev/null") }
+        session.send(Array("true\n".utf8))
+        try await until { commands.contains("true") }
+        try await session.synchronizeCompletedOutput()
+    }
+
     func testDraftRemainsProtectedAfterBackgroundJobExit() async throws {
         let (session, root) = try fixture()
         defer { session.stop(); try? FileManager.default.removeItem(at: root) }

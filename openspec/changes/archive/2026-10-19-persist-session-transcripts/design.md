@@ -1,6 +1,6 @@
 ## Context
 
-See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 06; the current repository contains planning only. Assume predecessor increments are implemented and archived before this design is applied.
+See proposal.md for motivation, prerequisites, and the completion demonstration. This is increment 06. Predecessor increments are implemented and archived, including the bounded rendered-snapshot proof.
 
 ## Goals / Non-Goals
 
@@ -12,11 +12,13 @@ See proposal.md for motivation, prerequisites, and the completion demonstration.
 
 ### 1. Store versioned bounded colored snapshots and metadata in Application Support
 
-Use SQLite metadata and versioned per-session snapshots in the format proven by the adapter harness. Each saved session retains at most the newest 2,000 rendered rows, including captured screen rows, with resolved foreground/background colors, meaningful cell extents, hard/soft wrap boundaries and the continuation boundary needed to avoid an old idle prompt or unused-screen gap. Refresh snapshots and recovery records incrementally through bounded queues; do not retain an unlimited raw-output archive. Derive searchable output and command text only from retained content, replacing stale index entries when rows are discarded. Keep last-command title and directory/result metadata separately for presentation. Follow normal terminal screen behavior and show no truncation disclaimer.
+Use SQLite metadata and versioned per-session snapshots in the format proven by the adapter harness. Each saved session retains at most the newest 2,000 rendered rows, including captured screen rows, with resolved foreground/background colors, meaningful cell extents, hard/soft wrap boundaries and the continuation boundary needed to avoid an old idle prompt or unused-screen gap. Capture immutable snapshots on command-completion events and explicit lifecycle saves through bounded queues; do not retain an unlimited raw-output archive. No periodic checkpoint or output-driven persistence loop is permitted. Hiding running work does not capture or save. Derive searchable output and command text only from retained content, replacing stale index entries when rows are discarded. Keep last-command title and directory/result metadata separately for presentation. Follow normal terminal screen behavior and show no truncation disclaimer.
 
 ### 2. Transactionally mark an archive complete after its output flush succeeds
 
-Transactionally mark an archive complete after its output flush succeeds. Persist a recovery record during live work; on normal quit snapshot useful work before terminating owned processes. On next launch interrupted work becomes history only.
+Keep the last durably committed completed-command snapshot separate from mutable running-command output. Command completion captures output and consistent title/directory/result metadata automatically, including while hidden, without archiving or stopping the shell. Serialize captures and commits so later output or out-of-order writes cannot contaminate or replace an earlier completion snapshot. Resolve pending completion writes before orderly quit. Atomically publish snapshots and metadata only after durable writes; preserve the previous complete generation on interruption.
+
+Normal quit during active work warns before shutdown; cancellation changes nothing. Confirmed quit uses the completed-command save only and excludes the interrupted command and shutdown output. Idle quit and idle hide ensure completed work is saved. Do not route quit-induced shell exit into explicit-exit archival. Crash, Force Quit, power loss, and confirmed mid-command quit recover the same last successful completed state without resuming processes. A crash during a completion write can recover the previous committed generation. Use the same visible error-popup presentation for command-completion, idle-hide, and quit save failures, retaining bounded retryable output. Disk encoding/writing stays off the UI thread.
 
 ### 3. Use tombstones and retryable file cleanup because database transactions cannot atomically remove transcript files
 
