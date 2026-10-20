@@ -50,11 +50,16 @@ The app SHALL present a terminal popup anchored to its menu bar icon without an 
 - **THEN** the popup remains open
 
 ### Requirement: New session control
-The terminal popup SHALL expose an accessible button labeled New session. Replacement SHALL keep the popup open and focus the fresh terminal. Outside-click dismissal SHALL NOT invoke this action.
+The terminal popup SHALL expose an accessible button labeled New session. The popup SHALL NOT expose a separate Archive session button or explicit archive action. New session SHALL be the sole explicit action for saving eligible completed work and replacing the current shell, following its existing confirmation and draft-discard rules. Automatic dismissal and History switching SHALL retain their separate lifecycle behavior. Replacement SHALL keep the popup open and focus the fresh terminal. Outside-click dismissal SHALL NOT invoke this action.
 
 #### Scenario: Start fresh from the popup
 - **WHEN** the user selects New session and replacement succeeds
 - **THEN** the same popup displays and focuses a fresh terminal without restarting the app
+
+#### Scenario: No separate archive control
+- **WHEN** the user opens the terminal popup
+- **THEN** New session is available and no Archive session button is shown
+- **AND** New session saves eligible completed work before replacement under the session lifecycle rules
 
 ### Requirement: Integrated popup action confirmations
 Confirmation for New session and the popup Quit control SHALL appear inside the popup UI without a separate dialog box. The inline confirmation SHALL use a compact floating menu-style prompt anchored above the clicked footer button. The running terminal SHALL remain visible, attached, and unobscured, with its dimensions unchanged while confirmation is pending. Cancel SHALL be focused initially and restore terminal focus. Dismissing the popup SHALL cancel a pending inline action without stopping work. Command–Q and application-menu Quit SHALL retain native quit confirmation when work requires confirmation. Inline approval SHALL apply only to the original session identity.
@@ -90,11 +95,12 @@ The terminal view SHALL place a one-click Reopen last action immediately above H
 
 #### Scenario: Confirm before switching away from an unfinished command
 - **WHEN** the user selects a history item while the current prompt contains unsubmitted input
-- **THEN** the popup asks for confirmation before discarding that input
+- **THEN** the popup asks for confirmation explaining that a reliably captured idle draft and its cursor will be saved before switching
 - **WHEN** the user cancels
 - **THEN** History closes and the current terminal returns with its shell and typed input intact
 - **WHEN** the user confirms
-- **THEN** the selected history item opens
+- **THEN** the idle source draft and cursor are durably saved with its retained output and directory before the selected history item opens
+- **AND** a reliably captured nonempty draft qualifies even if no command has completed
 
 #### Scenario: Rearchived item moves to the top
 - **WHEN** an older history item is opened and successfully rearchived

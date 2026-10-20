@@ -5,7 +5,7 @@ import TerminalCore
 @MainActor public final class AppController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     public let popover = NSPopover()
     public let content = PopupViewController()
-    public let terminal = TerminalAdapter()
+    public let terminal: TerminalAdapter
     public let persistence: SessionPersistence
     public var saveErrorHandler: ((String) -> Void)?
     private var presentingSaveError = false
@@ -27,7 +27,8 @@ import TerminalCore
     private var pendingShow = false
     private var presentationTask: Task<Void, Never>?
 
-    public init(defaults: UserDefaults = .standard, storageRoot: URL? = nil) {
+    public init(defaults: UserDefaults = .standard, storageRoot: URL? = nil, draftNow: (() -> TimeInterval)? = nil) {
+        terminal = TerminalAdapter(draftNow: draftNow)
         let root = storageRoot ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MenuBarTerminal", isDirectory: true)
         persistence = SessionPersistence(root: root)
@@ -153,7 +154,6 @@ import TerminalCore
             }
         }
         content.onSelectArchive = { [weak self] id in self?.activateArchive(id) }
-        content.onArchive = { [weak self] in self?.archiveSession() }
         terminal.onHistoryChanged = { [weak self] in self?.refreshHistory() }
         terminal.onNotice = { [weak self] text in self?.content.showNotice(text) }
         refreshHistory()
@@ -366,21 +366,6 @@ import TerminalCore
         }
     }
 
-    public func archiveSession() {
-        guard !loadingArchive, !quitting, !content.isConfirming, !terminal.isReplacing else { return }
-        let session = terminal.session
-        session.refreshActivity()
-        guard session.activity == .idle, session.promptInputEmpty == true else {
-            content.showNotice("Archive requires an idle prompt with no draft or attached work."); return
-        }
-        let identity = session.identity
-        Task {
-            do {
-                try await terminal.switchArchive(to: nil, expectedIdentity: identity, requiresIdle: true)
-            } catch { content.showSessionError(error.localizedDescription) }
-        }
-    }
-
     public func activateArchive(_ id: UUID) {
         guard !loadingArchive, !quitting, !content.isConfirming,
               !terminal.isReplacing, !terminal.isSavingTransition, id != terminal.logicalIdentity else { return }
@@ -406,7 +391,9 @@ import TerminalCore
         let command = session.currentCommand
         let completions = persistence.capturedCompletions
         if session.needsQuitConfirmation {
-            let detail = terminal.hasCompletedState
+            let detail = session.activity == .idle && session.promptInputEmpty == false
+                ? "The current session, unfinished input, and cursor will be archived before opening the selected session. No draft will be executed."
+                : terminal.hasCompletedState
                 ? "Attached work will stop and unsubmitted input will be discarded. Only the last successfully saved completed-command state will be archived. The current task, its metadata, partial output, and shutdown output will be discarded. Explicitly detached work can continue."
                 : "Attached work will stop and unsubmitted input will be discarded. Nothing from this session will be archived because no command has completed. Its command, metadata, partial output, and shutdown output will be discarded. Explicitly detached work can continue."
             content.showConfirmation(title: "Open saved session?", detail: detail, action: "Open session") { [weak self] approved in
@@ -432,7 +419,7 @@ import TerminalCore
                     expectedActivity: activity, expectedCommand: command, expectedCompletions: completions)
                 content.showTerminal()
                 if terminal.lastError == nil && terminal.lastNotice == nil && used {
-                    content.showNotice("Previous completed work was archived before opening this session.")
+                    content.showNotice("The previous session was archived before opening this session.")
                 }
             } catch { content.showSessionError("Could not switch sessions: " + error.localizedDescription) }
         }

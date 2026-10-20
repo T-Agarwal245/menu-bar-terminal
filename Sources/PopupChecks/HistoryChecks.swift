@@ -18,25 +18,23 @@ import TerminalCore
     controller.content.showTerminal()
     let firstID = terminal.logicalIdentity
     terminal.send("cd /tmp; print '\\e[31mHISTORY_RED\\e[0m'\n")
-    try await awaitCondition("First history completion saves") { persistence.successfulWrites > 0 }
+    try await awaitCondition("First history completion saves") { persistence.successfulWrites > 0 && terminal.session.promptInputEmpty == true }
     try await persistence.flush()
-    controller.archiveSession()
-    try await awaitCondition("Manual archive ends old shell and starts fresh") {
+    controller.newSession()
+    try await awaitCondition("New session saves old shell and starts fresh") {
         terminal.logicalIdentity != firstID && terminal.session.activity == .idle && !terminal.isReplacing
     }
     let first = try await persistence.savedSessions().first { $0.id == firstID }!
-    check(first.archived && first.searchableText.contains("HISTORY_RED"), "Manual archive persists completed colored output")
+    check(first.archived && first.searchableText.contains("HISTORY_RED"), "New session persists completed colored output")
     let secondID = terminal.logicalIdentity
     terminal.send("print SECOND_ARCHIVE\n")
     try await awaitCondition("Second command completes") { terminal.session.activity == .idle && terminal.session.lastCommand != nil }
     try await persistence.flush()
-    controller.archiveSession()
+    controller.newSession()
     try await awaitCondition("Second archive commits") { terminal.logicalIdentity != secondID && !terminal.isReplacing && terminal.session.activity == .idle }
     let pid = terminal.session.pid
     let identity = terminal.session.identity
     terminal.send("draft never executed")
-    controller.archiveSession()
-    check(terminal.session.pid == pid && terminal.session.identity == identity, "Manual archive retains unsubmitted drafts")
     controller.content.showHistory(); controller.refreshHistory()
     try await awaitCondition("History shows newest first") { controller.content.historyItems.first?.id == secondID }
     try captureHistory(controller, name: "list")
@@ -55,7 +53,7 @@ import TerminalCore
     check(terminal.session.lastCommand == nil, "Reopen executes no historical command")
     try await Task.sleep(for: .milliseconds(250))
     try captureHistory(controller, name: "terminal")
-    controller.archiveSession()
+    controller.newSession()
     try await awaitCondition("Unused reopened session rearchives") { terminal.logicalIdentity != firstID && !terminal.isReplacing && terminal.session.activity == .idle }
     let rearchived = try await persistence.savedSessions().first { $0.id == firstID }!
     let rearchivedSnapshot = try RenderedSnapshot.decode(rearchived.snapshot)
@@ -100,7 +98,7 @@ import TerminalCore
     terminal.send("for i in {1..2300}; do print COMBINED_$i; done\n")
     try await awaitCondition("Reopened command completes") { terminal.session.activity == .idle && terminal.session.lastCommand != nil }
     try await persistence.flush()
-    controller.archiveSession()
+    controller.newSession()
     try await awaitCondition("Combined output archived") { terminal.logicalIdentity != firstID && !terminal.isReplacing && terminal.session.activity == .idle }
     let values = try await persistence.savedSessions()
     let combined = values.first { $0.id == firstID }!
@@ -134,7 +132,7 @@ import TerminalCore
           "Interrupted first command leaves all durable records unchanged")
 
     // A launch failure retains historical content and retry installs it only once.
-    controller.archiveSession()
+    controller.newSession()
     try await awaitCondition("Prepare launch failure source") { terminal.logicalIdentity != firstID && terminal.session.activity == .idle && !terminal.isReplacing }
     terminal.send("print BEFORE_LAUNCH_FAILURE\n")
     try await awaitCondition("Launch failure source completes") { terminal.session.activity == .idle && terminal.session.lastCommand != nil }
@@ -168,7 +166,7 @@ import TerminalCore
     controller.content.showHistory(); controller.refreshHistory()
     try await awaitCondition("Fallback source is excluded from history") { !controller.content.historyItems.contains { $0.id == fallbackID } }
     controller.content.showTerminal()
-    controller.archiveSession()
+    controller.newSession()
     try await awaitCondition("Fallback rearchive finishes") { terminal.logicalIdentity != fallbackID && !terminal.isReplacing && terminal.session.activity == .idle }
     controller.refreshHistory()
     try await awaitCondition("Long title is available") { controller.content.historyItems.first?.id == fallbackID }

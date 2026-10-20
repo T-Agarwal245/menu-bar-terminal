@@ -31,10 +31,7 @@ import TerminalCore
         let files = try snapshotFiles(persistence.root)
         check(records == baseline && files == originalFiles, "Repeated empty New session leaves all records and files unchanged")
     }
-    var identity = terminal.session.identity
-    controller.archiveSession()
-    try await awaitCondition("Manual empty archival finishes without a record") { terminal.session.identity != identity && terminal.session.activity == .idle && !terminal.isReplacing }
-    identity = terminal.session.identity
+    let identity = terminal.session.identity
     terminal.send("exit\n")
     try await awaitCondition("Exit before completing a command starts fresh") { terminal.session.identity != identity && terminal.session.activity == .idle && !terminal.isReplacing }
     controller.closePopup(restoringFocus: false)

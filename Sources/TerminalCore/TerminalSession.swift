@@ -28,6 +28,11 @@ import PTYSupport
     private var promptReliable = false
     private var awaitingInputEvidence = false
     public private(set) var promptInputEmpty: Bool?
+    private var draftWaiter: CheckedContinuation<EditableDraft, Error>?
+    private var draftNonce: String?
+    private var draftDeadline: DispatchWorkItem?
+    private var requests: Int32 = -1
+    public var hasUncertainPromptInput: Bool { atPrompt && promptInputEmpty == nil && jobs.isEmpty }
     private var atPrompt = false
     private var jobs: [pid_t: UInt64] = [:]
     private var jobMonitors: [pid_t: DispatchSourceProcess] = [:]
@@ -44,7 +49,7 @@ import PTYSupport
     public init() {}
 
     public func start(environment: [String: String] = ProcessInfo.processInfo.environment,
-                      directory: String = NSHomeDirectory(), cols: Int = 80, rows: Int = 24) throws {
+                      directory: String = NSHomeDirectory(), cols: Int = 80, rows: Int = 24, draft: EditableDraft? = nil) throws {
         guard pid == 0, isShutdownComplete else { return }
         stopping = false
         identity = UUID()
@@ -95,6 +100,15 @@ import PTYSupport
             guard mkfifo(fifo, 0o600) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
             control = Darwin.open(fifo, O_RDWR | O_NONBLOCK | O_CLOEXEC)
             guard control >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            let requestPath = shim.appendingPathComponent("requests").path
+            guard mkfifo(requestPath, 0o600) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            requests = Darwin.open(requestPath, O_RDWR | O_NONBLOCK | O_CLOEXEC)
+            guard requests >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            if let draft {
+                guard draft.isValid else { throw CocoaError(.fileReadCorruptFile) }
+                let data = Data("\(draft.cursor)\0\(draft.text)\0".utf8)
+                try data.write(to: shim.appendingPathComponent("restore"), options: .atomic)
+            }
             try startup.write(to: shim.appendingPathComponent(".zshenv"), atomically: true, encoding: .utf8)
             var env = environment
             env["HOME"] = env["HOME"] ?? NSHomeDirectory()
@@ -396,6 +410,19 @@ import PTYSupport
             promptInputEmpty = fields[1] == "input:empty"
             atPrompt = true
             updateJobs(fields[6])
+        case let kind where kind.hasPrefix("capture:"):
+            guard let nonce = draftNonce, kind == "capture:" + nonce else { return }
+            let url = shim.appendingPathComponent("capture-" + nonce)
+            defer { try? FileManager.default.removeItem(at: url) }
+            guard let data = try? Data(contentsOf: url),
+                  let first = data.firstIndex(of: 0), data.last == 0,
+                  let cursor = Int(String(decoding: data[..<first], as: UTF8.self)),
+                  let text = String(data: data[(first + 1)..<(data.count - 1)], encoding: .utf8) else {
+                finishDraft(error: CocoaError(.fileReadCorruptFile)); return
+            }
+            let value = EditableDraft(text: text, cursor: cursor)
+            guard value.isValid, activity == .idle else { finishDraft(); return }
+            finishDraft(value)
         case "start":
             awaitingInputEvidence = false
             promptInputEmpty = nil
@@ -467,8 +494,8 @@ import PTYSupport
             setActivity(.uncertain, "Job ownership is uncertain; this session will be kept alive.")
             return
         }
-        if jobs.isEmpty && promptInputEmpty != true {
-            setActivity(.uncertain, promptInputEmpty == false ? "Unsubmitted input is retained in this shell." : "Waiting for reliable prompt input state.")
+        if jobs.isEmpty && promptInputEmpty == nil {
+            setActivity(.uncertain, "Waiting for reliable prompt input state.")
             return
         }
         setActivity(jobs.isEmpty ? .idle : .running, jobs.isEmpty
@@ -476,7 +503,36 @@ import PTYSupport
             : "Background or paused work is attached to this session.")
     }
 
+    /// Fresh ZLE capture, delivered out-of-band; never types a command or Enter.
+    public func captureDraft() async throws -> EditableDraft {
+        refreshActivity()
+        guard activity == .idle, promptInputEmpty != nil, requests >= 0, draftWaiter == nil else {
+            throw TranscriptStore.StoreError(message: "Editable input could not be captured safely. The shell was retained.")
+        }
+        let nonce = UUID().uuidString
+        draftNonce = nonce
+        return try await withCheckedThrowingContinuation { continuation in
+            draftWaiter = continuation
+            let deadline = DispatchWorkItem { [weak self] in
+                self?.finishDraft(error: TranscriptStore.StoreError(message: "Shell draft capture did not respond. The shell was retained."))
+            }
+            draftDeadline = deadline
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: deadline)
+            let bytes = Array((nonce + "\n").utf8)
+            let count = bytes.withUnsafeBytes { Darwin.write(requests, $0.baseAddress, $0.count) }
+            if count != bytes.count { finishDraft(error: POSIXError(.EIO)) }
+        }
+    }
+    private func finishDraft(_ value: EditableDraft? = nil, error: Error? = nil) {
+        draftDeadline?.cancel(); draftDeadline = nil; draftNonce = nil
+        let waiter = draftWaiter; draftWaiter = nil
+        if let value { waiter?.resume(returning: value) }
+        else { waiter?.resume(throwing: error ?? CocoaError(.userCancelled)) }
+    }
+
     private func closeDescriptors() {
+        finishDraft()
+        if requests >= 0 { Darwin.close(requests); requests = -1 }
         startupDeadline?.cancel(); startupDeadline = nil
         jobMonitors.values.forEach { $0.cancel() }; jobMonitors.removeAll(); jobs.removeAll()
         if let controlReader {

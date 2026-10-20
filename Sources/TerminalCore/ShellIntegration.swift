@@ -39,11 +39,41 @@ enum ShellIntegration {
     autoload -Uz add-zle-hook-widget
     function __mbt_input {
       local state=nonempty
-      [[ -z $BUFFER ]] && state=empty
+      [[ -z $BUFFER && -z $PREBUFFER ]] && state=empty
       __mbt_event "input:$state" 0 ''
     }
     add-zle-hook-widget line-init __mbt_input
     add-zle-hook-widget line-pre-redraw __mbt_input
+    # A separate request FIFO keeps draft text out of per-keystroke activity events.
+    # Capture happens only before a save, and the nonce prevents stale replies.
+    typeset -gi __mbt_request_fd
+    if sysopen -rw -o cloexec,nonblock -u __mbt_request_fd -- "$__mbt_root/requests"; then
+      function __mbt_capture {
+        local request
+        IFS= builtin read -r -u $1 request || return 0
+        [[ ${#request} == 36 && $request != *[^A-Fa-f0-9-]* ]] || return 0
+        (umask 077; builtin printf '%s\0%s\0' "$((${#PREBUFFER} + CURSOR))" "$PREBUFFER$BUFFER" > "$__mbt_root/capture-$request") || return 0
+        __mbt_event "capture:$request" 0 ''
+      }
+      zle -N __mbt_capture
+      zle -F -w $__mbt_request_fd __mbt_capture
+    fi
+    function __mbt_restore {
+      local cursor buffer
+      if [[ -f $__mbt_root/restore ]]; then
+        {
+          IFS= builtin read -r -d $'\0' cursor
+          IFS= builtin read -r -d $'\0' buffer
+        } < "$__mbt_root/restore"
+        if [[ $cursor == <-> ]]; then
+          BUFFER=$buffer
+          CURSOR=$cursor
+        fi
+        command rm -f -- "$__mbt_root/restore"
+      fi
+      __mbt_input
+    }
+    add-zle-hook-widget line-init __mbt_restore
     __mbt_event ready 0 ''
     """#
 }

@@ -25,6 +25,67 @@ import PTYSupport
         return (session, root)
     }
 
+    func testFreshDraftCaptureAndRestoreWithoutExecution() async throws {
+        let (session, root) = try fixture(rc: "bindkey -e")
+        defer { session.stop(); try? FileManager.default.removeItem(at: root) }
+        try await until { session.promptInputEmpty == true }
+        let text = "print 'héllo\n世界'"
+        session.send(Array(("\u{1b}[200~" + text + "\u{1b}[201~").utf8))
+        try await until { session.promptInputEmpty == false && session.activity == .idle }
+        session.send([2, 2])
+        try await Task.sleep(for: .milliseconds(100))
+        let draft = try await session.captureDraft()
+        XCTAssertEqual(draft.text, text)
+        XCTAssertEqual(draft.cursor, text.unicodeScalars.count - 2)
+        session.stop()
+        try await until { session.isShutdownComplete }
+        var env = ProcessInfo.processInfo.environment
+        env["HOME"] = root.path; env.removeValue(forKey: "ZDOTDIR")
+        try session.start(environment: env, directory: root.path, draft: draft)
+        try await until { session.promptInputEmpty == false && session.activity == .idle }
+        let restored = try await session.captureDraft()
+        XCTAssertEqual(restored, draft)
+        XCTAssertNil(session.lastCommand)
+    }
+
+    func testDraftCapturePreservesCustomWidgetsAndFailsClosedWhenHandlerRemoved() async throws {
+        let (session, root) = try fixture(rc: """
+        bindkey -e
+        custom_input() { BUFFER="custom 世界"; CURSOR=7; }
+        zle -N custom_input
+        bindkey '^X' custom_input
+        """)
+        defer { session.stop(); try? FileManager.default.removeItem(at: root) }
+        try await until { session.promptInputEmpty == true }
+        session.send([24])
+        try await until { session.promptInputEmpty == false && session.activity == .idle }
+        let draft = try await session.captureDraft()
+        XCTAssertEqual(draft, EditableDraft(text: "custom 世界", cursor: 7))
+        session.send([21])
+        try await until { session.promptInputEmpty == true }
+        session.send(Array("zle -F $__mbt_request_fd\n".utf8))
+        try await until { session.lastCommand != nil && session.promptInputEmpty == true }
+        session.send(Array("unreliable".utf8))
+        try await until { session.promptInputEmpty == false }
+        do { _ = try await session.captureDraft(); XCTFail("Removed integration must not return stale draft") }
+        catch { XCTAssertGreaterThan(session.pid, 0) }
+    }
+
+    func testContinuationPromptCapturesWholeUnsubmittedCommand() async throws {
+        let (session, root) = try fixture(rc: "bindkey -e")
+        defer { session.stop(); try? FileManager.default.removeItem(at: root) }
+        try await until { session.promptInputEmpty == true }
+        session.send(Array("print 'first line\n".utf8))
+        try await until { session.promptInputEmpty == false && session.activity == .idle }
+        session.send(Array("second line".utf8))
+        try await Task.sleep(for: .milliseconds(100))
+        let draft = try await session.captureDraft()
+        XCTAssertEqual(draft.text, "print 'first line\nsecond line")
+        XCTAssertEqual(draft.cursor, draft.text.unicodeScalars.count)
+        XCTAssertNil(session.currentCommand)
+        XCTAssertNil(session.lastCommand)
+    }
+
     func testCompletionBoundariesExcludeNextPastedCommand() async throws {
         let (session, root) = try fixture()
         defer { session.stop(); try? FileManager.default.removeItem(at: root) }

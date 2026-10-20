@@ -39,6 +39,33 @@ import TerminalCore
     private var reopened: SavedSession?
     private var reopenedSnapshot: RenderedSnapshot?
     private var startupDirectory = NSHomeDirectory()
+    private var hiddenDismissalRequested = false
+    private var draftToRestore: EditableDraft?
+    private let draftNow: () -> TimeInterval
+    private var draftTimer: DispatchWorkItem?
+    private var draftDue: (identity: UUID, generation: UUID, time: TimeInterval)?
+    private var wakeObserver: NSObjectProtocol?
+    private func cancelDraftDeadline() {
+        draftTimer?.cancel(); draftTimer = nil; draftDue = nil
+    }
+    private func scheduleDraftDeadline() {
+        guard draftDue == nil, session.pid > 0, dismissalPhase == .ready else { return }
+        draftDue = (session.identity, dismissalGeneration, draftNow() + 300)
+        let item = DispatchWorkItem { [weak self] in self?.reconcileDraftDeadline() }
+        draftTimer = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 300, execute: item)
+    }
+    /// Also used after wake; an injectable monotonic clock makes boundaries testable.
+    public func reconcileDraftDeadline() {
+        guard let due = draftDue else { return }
+        session.refreshActivity()
+        guard session.identity == due.identity, dismissalGeneration == due.generation,
+              !terminalVisible, !keepIdle, session.activity == .idle,
+              session.promptInputEmpty == false, !stopped else { cancelDraftDeadline(); return }
+        guard draftNow() >= due.time else { return }
+        cancelDraftDeadline()
+        beginDismissal(includingDraft: true)
+    }
     public var logicalIdentity: UUID { archiveIdentity ?? session.identity }
     public var hasCompletedState: Bool { dismissalPhase != .closed && (session.lastCommand != nil || reopened?.archiveEligible == true) }
     public var onHistoryChanged: (() -> Void)?
@@ -49,22 +76,28 @@ import TerminalCore
     private var completingBeforeQuit = false
     private var savingHide = false
     public var isSavingTransition: Bool { savingTransition }
-    private func saveCurrent(archived: Bool = false) {
-        guard let persistence, hasCompletedState else { return }
+    private func saveCurrent(archived: Bool = false, draft: EditableDraft? = nil) {
+        guard let persistence, hasCompletedState || draft?.text.isEmpty == false else { return }
         let id = logicalIdentity
         // An unused reopened prompt cannot erase the original retained output.
         if session.lastCommand == nil, let reopened, let snapshot = reopenedSnapshot {
-            persistence.checkpointSaved(reopened, snapshot: snapshot, archived: archived)
+            persistence.checkpointSaved(reopened, snapshot: snapshot, archived: archived, draft: draft)
             return
         }
         persistence.checkpoint(id: id, snapshot: captureSnapshot(), record: session.lastCommand,
-                               directory: session.currentDirectory, archived: archived)
+                               directory: session.currentDirectory, archived: archived, draft: draft)
     }
     public enum DismissalPhase { case ready, saving, closing, closed }
     public private(set) var dismissalPhase: DismissalPhase = .ready
     public private(set) var terminalVisible = false
     public private(set) var unreadResult: Int32?
-    public var keepIdle = false { didSet { onStatusChanged?() } }
+    public var keepIdle = false { didSet {
+        if keepIdle { cancelDraftDeadline() }
+        else if oldValue && !terminalVisible && session.activity == .idle && session.promptInputEmpty == false {
+            scheduleDraftDeadline()
+        }
+        onStatusChanged?()
+    } }
     public var onStatusChanged: (() -> Void)?
     public var onDismissalError: ((UUID, String) -> Void)?
     public private(set) var failedDismissal: UUID?
@@ -77,6 +110,8 @@ import TerminalCore
     }
     public func openTerminal() {
         terminalVisible = true
+        hiddenDismissalRequested = false
+        cancelDraftDeadline()
         dismissalGeneration = UUID()
         unreadResult = nil
         if dismissalPhase == .closed { dismissalPhase = .ready; rebuildAndStart() }
@@ -86,11 +121,19 @@ import TerminalCore
     public func hideTerminalView() { terminalVisible = false }
     public func saveOnHide() {
         terminalVisible = false
+        hiddenDismissalRequested = true
         session.refreshActivity()
         guard dismissalPhase == .ready, session.activity == .idle,
-              session.promptInputEmpty == true, !keepIdle, unreadResult == nil,
-              session.pid > 0, !pendingReplacementAfterExit,
+              !keepIdle, session.pid > 0, !pendingReplacementAfterExit,
               !savingTransition, !savingHide, !stopped else { return }
+        if session.promptInputEmpty == false {
+            scheduleDraftDeadline()
+        } else if session.promptInputEmpty == true && unreadResult == nil {
+            beginDismissal(includingDraft: false)
+        }
+    }
+    private func beginDismissal(includingDraft: Bool) {
+        guard dismissalPhase == .ready, !savingHide, !savingTransition, !stopped else { return }
         let identity = session.identity
         let generation = UUID(); dismissalGeneration = generation
         dismissalPhase = .saving; savingHide = true
@@ -98,22 +141,34 @@ import TerminalCore
             defer { savingHide = false }
             do {
                 try await session.synchronizeCompletedOutput()
-                saveCurrent()
+                // Freeze user input only for draft capture and commit. Opening still
+                // invalidates this generation and cancels retirement.
+                if includingDraft { savingTransition = true }
+                let draft = includingDraft ? try await session.captureDraft() : nil
+                session.drainAvailableOutput()
+                session.refreshActivity()
+                guard session.identity == identity, dismissalGeneration == generation,
+                      !terminalVisible, !keepIdle, session.activity == .idle,
+                      session.promptInputEmpty != nil, !stopped else {
+                    savingTransition = false; dismissalPhase = .ready; return
+                }
+                let savedDraft = draft?.text.isEmpty == false ? draft : nil
+                saveCurrent(draft: savedDraft)
                 try await persistence?.flush()
                 session.refreshActivity()
                 guard session.identity == identity, dismissalGeneration == generation,
                       !terminalVisible, !keepIdle, session.activity == .idle,
-                      session.promptInputEmpty == true, !savingTransition, !stopped else {
-                    dismissalPhase = .ready; return
+                      includingDraft || session.promptInputEmpty == true, !stopped else {
+                    savingTransition = false; dismissalPhase = .ready; return
                 }
-                // Freeze input while committing archival; reopening can still cancel retirement.
                 savingTransition = true
-                if hasCompletedState { try await persistence?.archive(logicalIdentity) }
+                if hasCompletedState || savedDraft != nil { try await persistence?.archive(logicalIdentity) }
                 else { try await persistence?.discardUnusedCheckpoint(logicalIdentity) }
                 savingTransition = false
                 session.refreshActivity()
-                guard dismissalGeneration == generation, !terminalVisible, !keepIdle,
-                      session.activity == .idle, session.promptInputEmpty == true else {
+                guard session.identity == identity, dismissalGeneration == generation,
+                      !terminalVisible, !keepIdle, session.activity == .idle,
+                      session.promptInputEmpty != nil, !stopped else {
                     dismissalPhase = .ready; return
                 }
                 await retireDismissedSession()
@@ -126,6 +181,7 @@ import TerminalCore
         }
     }
     private func retireDismissedSession() async {
+        cancelDraftDeadline()
         dismissalPhase = .closing; savingTransition = true
         await withCheckedContinuation { continuation in session.stop { continuation.resume() } }
         savingTransition = false; dismissalPhase = .closed; failedDismissal = nil
@@ -186,10 +242,28 @@ import TerminalCore
         }
     }
 
-    public override init() {
+    public override convenience init() { self.init(draftNow: nil) }
+    public init(draftNow: (() -> TimeInterval)?) {
+        let epoch = ContinuousClock.now
+        self.draftNow = draftNow ?? {
+            let duration = epoch.duration(to: ContinuousClock.now).components
+            return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+        }
         super.init()
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
+            object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.reconcileDraftDeadline() }
+            }
         makeTerminal()
-        session.onActivity = { [weak self] in self?.onStatusChanged?() }
+        session.onActivity = { [weak self] in
+            guard let self else { return }
+            if session.activity != .idle || session.promptInputEmpty == nil || session.promptInputEmpty == true {
+                cancelDraftDeadline()
+            } else if hiddenDismissalRequested && !terminalVisible && !keepIdle && !savingTransition && !savingHide {
+                scheduleDraftDeadline()
+            }
+            onStatusChanged?()
+        }
         session.onOutput = { [weak self] bytes in
             guard let self else { return }
             if isAttached {
@@ -202,6 +276,7 @@ import TerminalCore
         session.onExit = { [weak self] _ in
             guard let self, !stopped, !savingTransition else { return }
             guard !isReplacing else { return }
+            cancelDraftDeadline()
             archiveIdentity = logicalIdentity
             saveCurrent(archived: true)
             pendingReplacementAfterExit = true
@@ -245,7 +320,8 @@ import TerminalCore
         applyPendingSnapshot()
         do {
             if let launchSession { try launchSession() }
-            else { try session.start(directory: startupDirectory, cols: terminal.cols, rows: terminal.rows) }
+            else { try session.start(directory: startupDirectory, cols: terminal.cols, rows: terminal.rows, draft: draftToRestore) }
+            draftToRestore = nil
             lastError = nil
         } catch {
             let message = "Could not start zsh: \(error.localizedDescription)"
@@ -256,6 +332,7 @@ import TerminalCore
 
     /// Both explicit replacement and shell exit rebuild through this owner.
     private func rebuildAndStart() {
+        cancelDraftDeadline(); draftToRestore = nil
         dismissalPhase = .ready
         keepIdle = false; unreadResult = nil; failedDismissal = nil
         archiveIdentity = nil; reopened = nil; reopenedSnapshot = nil; startupDirectory = NSHomeDirectory()
@@ -289,7 +366,7 @@ import TerminalCore
                               expectedCompletions: Int? = nil) async throws {
         guard !stopped, !isReplacing, !savingTransition, session.identity == expectedIdentity else { return }
         session.refreshActivity()
-        if requiresIdle && (session.activity != .idle || session.promptInputEmpty != true) { throw CocoaError(.userCancelled) }
+        if requiresIdle && (session.activity != .idle || session.promptInputEmpty == nil) { throw CocoaError(.userCancelled) }
         if let expectedActivity,
            session.activity != expectedActivity || session.currentCommand != expectedCommand ||
             persistence?.capturedCompletions != expectedCompletions { throw CocoaError(.userCancelled) }
@@ -305,11 +382,20 @@ import TerminalCore
             completingBeforeQuit = false
             session.refreshActivity()
             guard session.identity == expectedIdentity,
-                  !requiresIdle || (session.activity == .idle && session.promptInputEmpty == true) else { throw CocoaError(.userCancelled) }
+                  !requiresIdle || (session.activity == .idle && session.promptInputEmpty != nil) else { throw CocoaError(.userCancelled) }
             // Resolve completion writes before marking their durable state archived.
             try await persistence?.flush()
-            if session.activity == .idle && hasCompletedState {
-                saveCurrent(archived: true)
+            let draft: EditableDraft?
+            if target != nil && session.pid > 0 && session.activity == .idle && session.promptInputEmpty == false {
+                draft = try await session.captureDraft()
+                session.drainAvailableOutput(); session.refreshActivity()
+                guard session.activity == .idle, session.identity == expectedIdentity else { throw CocoaError(.userCancelled) }
+            } else { draft = nil }
+            if target != nil && session.pid > 0 && session.hasUncertainPromptInput {
+                throw TranscriptStore.StoreError(message: "Draft capture is uncertain. The current shell was retained.")
+            }
+            if session.activity == .idle && (hasCompletedState || draft?.text.isEmpty == false) {
+                saveCurrent(archived: true, draft: draft?.text.isEmpty == false ? draft : nil)
                 try await persistence?.flush()
             } else if hasCompletedState { try await persistence?.archive(logicalIdentity) }
             else { try await persistence?.discardUnusedCheckpoint(logicalIdentity) }
@@ -318,6 +404,7 @@ import TerminalCore
             onReplacementState?(false)
             throw error
         }
+        cancelDraftDeadline()
         await withCheckedContinuation { continuation in session.stop { continuation.resume() } }
         guard !stopped else { return }
         dismissalPhase = .ready
@@ -326,6 +413,7 @@ import TerminalCore
         keepIdle = false; unreadResult = nil; failedDismissal = nil
         archiveIdentity = target?.0.id; reopened = target?.0; reopenedSnapshot = target?.1
         startupDirectory = target?.0.directory ?? NSHomeDirectory()
+        draftToRestore = target?.0.draft
         lastNotice = nil
         if let target {
             try restoreSnapshot(target.1)
@@ -366,6 +454,8 @@ import TerminalCore
 
     public func focus() { terminalView.window?.makeFirstResponder(terminalView) }
     public func stop(completion: (@MainActor () -> Void)? = nil) {
+        cancelDraftDeadline()
+        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver); self.wakeObserver = nil }
         stopped = true; detach()
         session.stop { [weak self] in self?.savingTransition = false; completion?() }
     }

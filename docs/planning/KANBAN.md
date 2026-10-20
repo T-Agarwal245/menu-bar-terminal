@@ -1,6 +1,6 @@
 # Menu Bar Terminal — Kanban
 
-The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; persistence is **Archived**, and later increments remain **Backlog**. Planning completion does not mean implementation completion.
+The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; increments 01–09 are **Archived**, and increments 10–13 remain **Backlog**. Planning completion does not mean implementation completion.
 
 [Roadmap, dependencies, and original-scope coverage](docs/planning/README.md) · [Original plan reference](docs/planning/original-build-menu-bar-terminal/proposal.md)
 
@@ -14,9 +14,9 @@ The original single change has been replaced by 13 ordered increments. The popup
 | 04 | [add-new-session-action](../../openspec/changes/archive/2026-10-17-add-new-session-action/tasks.md) | track-shell-jobs-and-ownership | 0 | Archived |
 | 05 | [prove-transcript-continuation](openspec/changes/archive/2026-10-17-prove-transcript-continuation/tasks.md) | add-new-session-action | 0 | Archived |
 | 06 | [persist-session-transcripts](openspec/changes/archive/2026-10-19-persist-session-transcripts/tasks.md) | prove-transcript-continuation | 0 | Archived |
-| 07 | [add-history-and-session-reopening](openspec/changes/add-history-and-session-reopening/tasks.md) | persist-session-transcripts | 5 | Backlog |
-| 08 | [automate-idle-session-lifecycle](openspec/changes/automate-idle-session-lifecycle/tasks.md) | add-history-and-session-reopening | 5 | Backlog |
-| 09 | [preserve-drafts-and-grace-period](openspec/changes/preserve-drafts-and-grace-period/tasks.md) | automate-idle-session-lifecycle | 5 | Backlog |
+| 07 | [add-history-and-session-reopening](openspec/changes/archive/2026-10-19-add-history-and-session-reopening/tasks.md) | persist-session-transcripts | 0 | Archived |
+| 08 | [automate-idle-session-lifecycle](openspec/changes/archive/2026-10-19-automate-idle-session-lifecycle/tasks.md) | add-history-and-session-reopening | 0 | Archived |
+| 09 | [preserve-drafts-and-grace-period](openspec/changes/archive/2026-10-20-preserve-drafts-and-grace-period/tasks.md) | automate-idle-session-lifecycle | 0 | Archived |
 | 10 | [add-stars-and-archive-expiry](openspec/changes/add-stars-and-archive-expiry/tasks.md) | preserve-drafts-and-grace-period | 6 | Backlog |
 | 11 | [add-archive-deletion-recovery](openspec/changes/add-archive-deletion-recovery/tasks.md) | add-stars-and-archive-expiry | 5 | Backlog |
 | 12 | [add-history-search-and-export](openspec/changes/add-history-search-and-export/tasks.md) | add-archive-deletion-recovery | 5 | Backlog |
@@ -29,4 +29,4 @@ The original single change has been replaced by 13 ordered increments. The popup
 - **Review / verification:** implementation exists; acceptance checks remain.
 - **Done:** implementation and specified verification pass; archive before dependent work begins.
 
-Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Persistence is implemented, verified, and archived. Later increments have not been implemented.
+Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Persistence is implemented, verified, and archived. History, automatic idle lifecycle, and draft preservation are also implemented, verified, and archived. Continue with add-stars-and-archive-expiry.

@@ -56,17 +56,17 @@ private actor StoreWorker {
     public var hasUnsavedOutput: Bool { pending != nil || writing || error != nil }
     public init(root: URL) { self.root = root; worker = StoreWorker(root: root) }
     public func checkpoint(id: UUID, snapshot: RenderedSnapshot, record: CommandRecord?, directory: String,
-                           archived: Bool = false) {
-        guard record != nil else { return }
+                           archived: Bool = false, draft: EditableDraft? = nil) {
+        guard record != nil || draft?.text.isEmpty == false else { return }
         capturedCompletions += 1
         submit(Capture(metadata: SavedSession(id: id, directory: record?.directory ?? directory,
             title: record?.text ?? "", result: record?.exitStatus, archived: archived,
-            snapshot: Data(), searchableText: ""), snapshot: snapshot))
+            snapshot: Data(), searchableText: "", draft: draft), snapshot: snapshot))
     }
-    public func checkpointSaved(_ metadata: SavedSession, snapshot: RenderedSnapshot, archived: Bool) {
+    public func checkpointSaved(_ metadata: SavedSession, snapshot: RenderedSnapshot, archived: Bool, draft: EditableDraft? = nil) {
         guard metadata.archiveEligible else { return }
         var value = metadata
-        value.updated = Date(); value.archived = archived
+        value.updated = Date(); value.archived = archived; value.draft = draft
         submit(Capture(metadata: value, snapshot: snapshot))
     }
     private func submit(_ value: Capture) {

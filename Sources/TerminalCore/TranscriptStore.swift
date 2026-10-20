@@ -11,13 +11,15 @@ public struct SavedSession: Codable, Sendable, Equatable {
     public var archived: Bool
     public var snapshot: Data
     public var searchableText: String
+    public var draft: EditableDraft?
     public var archiveEligible: Bool
     public init(id: UUID, directory: String, title: String, result: Int32?, archived: Bool,
-                snapshot: Data, searchableText: String, archiveEligible: Bool? = nil) {
+                snapshot: Data, searchableText: String, archiveEligible: Bool? = nil, draft: EditableDraft? = nil) {
         self.id = id; self.directory = directory; self.title = title; self.result = result
         self.updated = Date(); self.archived = archived; self.snapshot = snapshot
         self.searchableText = searchableText
-        self.archiveEligible = archiveEligible ?? (result != nil)
+        self.draft = draft
+        self.archiveEligible = archiveEligible ?? (result != nil || (draft?.isValid == true && draft?.text.isEmpty == false))
     }
 }
 
@@ -26,6 +28,7 @@ public final class TranscriptStore: @unchecked Sendable {
     public enum FailurePoint: Sendable { case beforeFile, afterFile, beforeCommit, cleanup, diskFull }
     public struct StoreError: LocalizedError {
         public let message: String
+        public init(message: String) { self.message = message }
         public var errorDescription: String? { message }
     }
     public let root: URL
@@ -53,7 +56,7 @@ public final class TranscriptStore: @unchecked Sendable {
             let statement = try prepare("PRAGMA user_version")
             if sqlite3_step(statement) == SQLITE_ROW { version = sqlite3_column_int(statement, 0) }
             sqlite3_finalize(statement)
-            guard version <= 2 else { throw StoreError(message: "Session storage was created by a newer app.") }
+            guard version <= 3 else { throw StoreError(message: "Session storage was created by a newer app.") }
             try execute("BEGIN IMMEDIATE")
             do {
                 try execute("""
@@ -70,7 +73,7 @@ public final class TranscriptStore: @unchecked Sendable {
                     // history may instead carry both a command and its retained text.
                     try execute("UPDATE sessions SET eligible=1 WHERE result IS NOT NULL OR (title<>'' AND text<>'')")
                 }
-                try execute("PRAGMA user_version=2; COMMIT")
+                try execute("PRAGMA user_version=3; COMMIT")
             } catch { try? execute("ROLLBACK"); throw error }
             try reconcile()
         } catch { sqlite3_close(db); db = nil; throw error }
@@ -106,6 +109,7 @@ public final class TranscriptStore: @unchecked Sendable {
         guard fsync(fd) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
     }
     public func save(_ value: SavedSession) throws {
+        if let draft = value.draft, !draft.isValid { throw CocoaError(.fileReadCorruptFile) }
         guard value.archiveEligible else {
             try discardUnusedCheckpoint(id: value.id)
             return
@@ -140,9 +144,9 @@ public final class TranscriptStore: @unchecked Sendable {
             defer { sqlite3_finalize(old) }
             try step(old)
             let write = try prepare("""
-            INSERT INTO sessions(id,file,directory,title,result,updated,archived,text,eligible) VALUES(?,?,?,?,?,?,?,?,?)
+            INSERT INTO sessions(id,file,directory,title,result,updated,archived,text,eligible,draft) VALUES(?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET file=excluded.file,directory=excluded.directory,title=excluded.title,
-            result=excluded.result,updated=excluded.updated,archived=excluded.archived,text=excluded.text,eligible=excluded.eligible
+            result=excluded.result,updated=excluded.updated,archived=excluded.archived,text=excluded.text,eligible=excluded.eligible,draft=excluded.draft
             """)
             defer { sqlite3_finalize(write) }
             bind(value.id.uuidString, 1, write); bind(file, 2, write); bind(value.directory, 3, write)
@@ -152,6 +156,9 @@ public final class TranscriptStore: @unchecked Sendable {
             sqlite3_bind_int(write, 7, value.archived ? 1 : 0)
             bind(value.searchableText, 8, write)
             sqlite3_bind_int(write, 9, value.archiveEligible ? 1 : 0)
+            if let draft = value.draft {
+                bind(String(decoding: try JSONEncoder().encode(draft), as: UTF8.self), 10, write)
+            } else { sqlite3_bind_null(write, 10) }
             try step(write)
             try fault(.beforeCommit)
             try execute("COMMIT")
@@ -166,7 +173,7 @@ public final class TranscriptStore: @unchecked Sendable {
     private func read(includeSnapshots: Bool, id: UUID? = nil) throws -> [SavedSession] {
         let retainedText = includeSnapshots ? "text" : "''"
         let filter = id == nil ? "" : " WHERE id=?"
-        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible FROM sessions\(filter) ORDER BY updated DESC")
+        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible,draft FROM sessions\(filter) ORDER BY updated DESC")
         if let id { bind(id.uuidString, 1, query) }
         defer { sqlite3_finalize(query) }
         var values: [SavedSession] = []
@@ -178,6 +185,10 @@ public final class TranscriptStore: @unchecked Sendable {
             var value = SavedSession(id: id, directory: text(query, 2), title: text(query, 3),
                 result: sqlite3_column_type(query, 4) == SQLITE_NULL ? nil : sqlite3_column_int(query, 4),
                 archived: sqlite3_column_int(query, 6) != 0, snapshot: snapshot, searchableText: text(query, 7), archiveEligible: sqlite3_column_int(query, 8) != 0)
+            if includeSnapshots, sqlite3_column_type(query, 9) != SQLITE_NULL {
+                value.draft = try JSONDecoder().decode(EditableDraft.self, from: Data(text(query, 9).utf8))
+                guard value.draft?.isValid == true else { throw CocoaError(.fileReadCorruptFile) }
+            }
             value.updated = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 5)); values.append(value)
         }
         return values

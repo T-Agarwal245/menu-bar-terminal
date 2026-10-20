@@ -80,11 +80,9 @@ import TerminalCore
     private let historyRows = HistoryStackView()
     private let historyButton = NSButton(title: "History", target: nil, action: nil)
     private let reopenButton = NSButton(title: "Reopen last", target: nil, action: nil)
-    private let archiveButton = NSButton(title: "Archive session", target: nil, action: nil)
     private let retryButton = NSButton(title: "Retry shell", target: nil, action: nil)
     public var onHistory: (() -> Void)?
     public var onReopenLast: (() -> Void)?
-    public var onArchive: (() -> Void)?
     public var onSelectArchive: ((UUID) -> Void)?
     public private(set) var isShowingHistory = false
     public private(set) var historyItems: [SavedSession] = []
@@ -246,7 +244,7 @@ import TerminalCore
         newSessionButton.action = #selector(newSession)
         newSessionButton.setAccessibilityLabel("New session")
         for (button, selector) in [(historyButton, #selector(openHistory)), (reopenButton, #selector(reopenLast)),
-                                    (archiveButton, #selector(archiveSession)), (retryButton, #selector(retryShell))] {
+                                    (retryButton, #selector(retryShell))] {
             button.target = self; button.action = selector; button.bezelStyle = .rounded
         }
         retryButton.isHidden = true
@@ -256,7 +254,7 @@ import TerminalCore
         navigation.spacing = 4
         keepIdleButton.target = self
         keepIdleButton.action = #selector(toggleKeepIdle)
-        let footer = NSStackView(views: [newSessionButton, archiveButton, retryButton, keepIdleButton, quitButton])
+        let footer = NSStackView(views: [newSessionButton, retryButton, keepIdleButton, quitButton])
         footer.spacing = 12
         activityLabel.font = .systemFont(ofSize: 11)
         activityLabel.textColor = .secondaryLabelColor
@@ -312,7 +310,6 @@ import TerminalCore
     public func showReplacementState(_ replacing: Bool) {
         newSessionButton.isEnabled = !replacing
         historyButton.isEnabled = !replacing
-        archiveButton.isEnabled = !replacing
         reopenButton.isEnabled = !replacing && !historyItems.isEmpty
         for button in historyButtons.keys { button.isEnabled = !replacing }
     }
@@ -393,7 +390,6 @@ import TerminalCore
     @objc private func toggleKeepIdle() { terminal?.keepIdle = keepIdleButton.state == .on }
     @objc private func openHistory() { if isShowingHistory { showTerminal() } else { onHistory?() } }
     @objc private func reopenLast() { onReopenLast?() }
-    @objc private func archiveSession() { onArchive?() }
     @objc private func retryShell() { terminal?.start(); showSessionError(terminal?.lastError) }
     @objc private func selectArchive(_ sender: NSButton) { if let id = historyButtons[sender] { onSelectArchive?(id) } }
 

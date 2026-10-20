@@ -46,8 +46,15 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     }
     let suite = "MenuBarTerminal.PopupChecks.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
-    let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot)
+    let draftClock = DraftCheckClock()
+    let draftNow: (() -> TimeInterval)? = CommandLine.arguments.contains("--drafts-only") ? { draftClock.now } : nil
+    let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot, draftNow: draftNow)
     controller.start()
+    if CommandLine.arguments.contains("--drafts-only") {
+        try await checkDrafts(controller, clock: draftClock)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--eligibility-only") {
         try await checkEligibility(controller)
         print("PASS: Native popup integration checks complete")

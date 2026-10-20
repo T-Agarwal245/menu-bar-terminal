@@ -12,6 +12,50 @@ final class TranscriptStoreTests: XCTestCase {
         return SavedSession(id: id, directory: "/tmp", title: "print \(text)", result: 7, archived: false,
                             snapshot: try snapshot.encoded(), searchableText: snapshot.retainedText)
     }
+    func testDraftOnlyRoundTripAndInterruptedCommitKeepTextCursorWithOutput() throws {
+        for point: TranscriptStore.FailurePoint in [.beforeFile, .afterFile, .beforeCommit, .diskFull] {
+            let path = root(); defer { try? FileManager.default.removeItem(at: path) }
+            let store = try TranscriptStore(root: path)
+            let snapshot = RenderedSnapshot(rows: [RenderedSnapshot.Row]())
+            let first = SavedSession(id: UUID(), directory: "/tmp", title: "", result: nil, archived: true,
+                snapshot: try snapshot.encoded(), searchableText: "", draft: EditableDraft(text: "first\n世界", cursor: 3))
+            XCTAssertTrue(first.archiveEligible)
+            try store.save(first)
+            var second = first
+            second.draft = EditableDraft(text: "new draft", cursor: 8)
+            second.snapshot = try value(text: "new output").snapshot
+            store.failAt = point
+            XCTAssertThrowsError(try store.save(second))
+            XCTAssertEqual(try store.load(id: first.id), first)
+            store.failAt = nil
+            try store.recoverInterruptedSessions()
+            XCTAssertEqual(try store.load(id: first.id).draft, first.draft)
+            try store.save(second)
+            XCTAssertEqual(try store.loadAll(), [second])
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(at: path, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "snapshot" }.count, 1)
+        }
+    }
+    func testVersionTwoArchiveMigratesWithoutDraftAndNewDraftSurvivesRestart() throws {
+        let path = root(); defer { try? FileManager.default.removeItem(at: path) }
+        let first = try value()
+        do { let store = try TranscriptStore(root: path); try store.save(first) }
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path.appendingPathComponent("sessions.sqlite").path, &database), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(database, "PRAGMA user_version=2", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(database)
+        do {
+            let migrated = try TranscriptStore(root: path)
+            XCTAssertEqual(try migrated.load(id: first.id), first)
+            var updated = first
+            updated.draft = EditableDraft(text: "never execute", cursor: 5)
+            try migrated.save(updated)
+        }
+        let restored = try TranscriptStore(root: path).load(id: first.id)
+        XCTAssertEqual(restored.draft, EditableDraft(text: "never execute", cursor: 5))
+        XCTAssertEqual(restored.title, first.title)
+    }
+
     func testPrivateVersionedRoundTripAndReplacement() throws {
         let path = root(); defer { try? FileManager.default.removeItem(at: path) }
         let first = try value()
