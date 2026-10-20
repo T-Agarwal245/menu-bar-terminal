@@ -50,6 +50,11 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     let draftNow: (() -> TimeInterval)? = CommandLine.arguments.contains("--drafts-only") ? { draftClock.now } : nil
     let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot, draftNow: draftNow)
     controller.start()
+    if CommandLine.arguments.contains("--retention-only") {
+        try await checkRetention(controller)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--drafts-only") {
         try await checkDrafts(controller, clock: draftClock)
         print("PASS: Native popup integration checks complete")

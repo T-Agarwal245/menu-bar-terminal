@@ -8,6 +8,8 @@ public struct SavedSession: Codable, Sendable, Equatable {
     public var title: String
     public var result: Int32?
     public var updated: Date
+    public var starred: Bool = false
+    public var expiry: Date?
     public var archived: Bool
     public var snapshot: Data
     public var searchableText: String
@@ -33,9 +35,12 @@ public final class TranscriptStore: @unchecked Sendable {
     }
     public let root: URL
     private var db: OpaquePointer?
+    public static let retention: TimeInterval = 604800
+    private let now: () -> Date
     /// Fault injection is configured only by the store's serial owner.
     public var failAt: FailurePoint?
-    public init(root: URL) throws {
+    public init(root: URL, now: @escaping () -> Date = Date.init) throws {
+        self.now = now
         self.root = root
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
@@ -56,7 +61,7 @@ public final class TranscriptStore: @unchecked Sendable {
             let statement = try prepare("PRAGMA user_version")
             if sqlite3_step(statement) == SQLITE_ROW { version = sqlite3_column_int(statement, 0) }
             sqlite3_finalize(statement)
-            guard version <= 3 else { throw StoreError(message: "Session storage was created by a newer app.") }
+            guard version <= 4 else { throw StoreError(message: "Session storage was created by a newer app.") }
             try execute("BEGIN IMMEDIATE")
             do {
                 try execute("""
@@ -73,7 +78,16 @@ public final class TranscriptStore: @unchecked Sendable {
                     // history may instead carry both a command and its retained text.
                     try execute("UPDATE sessions SET eligible=1 WHERE result IS NOT NULL OR (title<>'' AND text<>'')")
                 }
-                try execute("PRAGMA user_version=3; COMMIT")
+                if version < 4 {
+                    let migration = try prepare("UPDATE sessions SET deadline=CASE WHEN starred=0 THEN ? ELSE NULL END WHERE archived=1 AND eligible=1")
+                    sqlite3_bind_double(migration, 1, now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate)
+                    defer { sqlite3_finalize(migration) }
+                    try step(migration)
+                }
+                try execute("CREATE INDEX IF NOT EXISTS archive_expiry ON sessions(deadline) WHERE archived=1 AND eligible=1 AND starred=0")
+                try execute("CREATE TABLE IF NOT EXISTS session_stars(id TEXT PRIMARY KEY, starred INTEGER NOT NULL)")
+                try execute("CREATE TABLE IF NOT EXISTS active_sessions(id TEXT PRIMARY KEY)")
+                try execute("PRAGMA user_version=4; COMMIT")
             } catch { try? execute("ROLLBACK"); throw error }
             try reconcile()
         } catch { sqlite3_close(db); db = nil; throw error }
@@ -144,9 +158,10 @@ public final class TranscriptStore: @unchecked Sendable {
             defer { sqlite3_finalize(old) }
             try step(old)
             let write = try prepare("""
-            INSERT INTO sessions(id,file,directory,title,result,updated,archived,text,eligible,draft) VALUES(?,?,?,?,?,?,?,?,?,?)
+            INSERT INTO sessions(id,file,directory,title,result,updated,archived,text,eligible,draft,starred,deadline) VALUES(?,?,?,?,?,?,?,?,?,?,COALESCE((SELECT starred FROM session_stars WHERE id=?),?),?)
             ON CONFLICT(id) DO UPDATE SET file=excluded.file,directory=excluded.directory,title=excluded.title,
-            result=excluded.result,updated=excluded.updated,archived=excluded.archived,text=excluded.text,eligible=excluded.eligible,draft=excluded.draft
+            result=excluded.result,updated=excluded.updated,archived=excluded.archived,text=excluded.text,eligible=excluded.eligible,draft=excluded.draft,
+            deadline=CASE WHEN sessions.starred=1 OR excluded.archived=0 THEN NULL ELSE excluded.deadline END
             """)
             defer { sqlite3_finalize(write) }
             bind(value.id.uuidString, 1, write); bind(file, 2, write); bind(value.directory, 3, write)
@@ -159,7 +174,15 @@ public final class TranscriptStore: @unchecked Sendable {
             if let draft = value.draft {
                 bind(String(decoding: try JSONEncoder().encode(draft), as: UTF8.self), 10, write)
             } else { sqlite3_bind_null(write, 10) }
+            bind(value.id.uuidString, 11, write)
+            sqlite3_bind_int(write, 12, value.starred ? 1 : 0)
+            if value.archived { sqlite3_bind_double(write, 13, now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) }
+            else { sqlite3_bind_null(write, 13) }
             try step(write)
+            // New inserts also respect authoritative protection set before a first save.
+            let protection = try prepare("UPDATE sessions SET deadline=NULL WHERE id=? AND starred=1")
+            defer { sqlite3_finalize(protection) }
+            bind(value.id.uuidString, 1, protection); try step(protection)
             try fault(.beforeCommit)
             try execute("COMMIT")
             published = true
@@ -173,7 +196,7 @@ public final class TranscriptStore: @unchecked Sendable {
     private func read(includeSnapshots: Bool, id: UUID? = nil) throws -> [SavedSession] {
         let retainedText = includeSnapshots ? "text" : "''"
         let filter = id == nil ? "" : " WHERE id=?"
-        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible,draft FROM sessions\(filter) ORDER BY updated DESC")
+        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible,draft,starred,deadline FROM sessions\(filter) ORDER BY updated DESC")
         if let id { bind(id.uuidString, 1, query) }
         defer { sqlite3_finalize(query) }
         var values: [SavedSession] = []
@@ -189,6 +212,8 @@ public final class TranscriptStore: @unchecked Sendable {
                 value.draft = try JSONDecoder().decode(EditableDraft.self, from: Data(text(query, 9).utf8))
                 guard value.draft?.isValid == true else { throw CocoaError(.fileReadCorruptFile) }
             }
+            value.starred = sqlite3_column_int(query, 10) != 0
+            if sqlite3_column_type(query, 11) != SQLITE_NULL { value.expiry = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 11)) }
             value.updated = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 5)); values.append(value)
         }
         return values
@@ -202,13 +227,16 @@ public final class TranscriptStore: @unchecked Sendable {
     public func archive(id: UUID) throws {
         var value = try load(id: id)
         value.archived = true
-        value.updated = Date()
+        value.updated = now()
         try save(value)
     }
     /// Eligibility is independent of title, rendered text, and recovery archival flags.
     public func discardUnusedCheckpoint(id: UUID) throws {
         try execute("BEGIN IMMEDIATE")
         do {
+            let flag = try prepare("DELETE FROM session_stars WHERE id=? AND NOT EXISTS(SELECT 1 FROM sessions WHERE id=? AND eligible=1)")
+            defer { sqlite3_finalize(flag) }
+            bind(id.uuidString, 1, flag); bind(id.uuidString, 2, flag); try step(flag)
             for sql in ["INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE id=? AND eligible=0",
                         "DELETE FROM sessions WHERE id=? AND eligible=0"] {
                 let statement = try prepare(sql)
@@ -225,11 +253,111 @@ public final class TranscriptStore: @unchecked Sendable {
         do {
             try execute("INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE eligible=0")
             try execute("DELETE FROM sessions WHERE eligible=0")
-            try execute("UPDATE sessions SET archived=1 WHERE archived=0 AND eligible=1")
+            try execute("DELETE FROM session_stars WHERE id NOT IN (SELECT id FROM sessions)")
+            try execute("UPDATE sessions SET archived=1, deadline=CASE WHEN starred=0 THEN \(now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) ELSE NULL END WHERE eligible=1 AND (archived=0 OR id IN (SELECT id FROM active_sessions))")
+            try execute("DELETE FROM active_sessions")
             try fault(.beforeCommit)
             try execute("COMMIT")
         } catch { try? execute("ROLLBACK"); throw error }
         try? reconcile()
+    }
+
+    public func setStar(id: UUID, starred: Bool, requireArchive: Bool = false) throws {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            if requireArchive {
+                let check = try prepare("SELECT 1 FROM sessions WHERE id=? AND archived=1 AND eligible=1")
+                defer { sqlite3_finalize(check) }
+                bind(id.uuidString, 1, check)
+                guard sqlite3_step(check) == SQLITE_ROW else { throw StoreError(message: "The selected session is no longer available.") }
+            }
+            let flag = try prepare("INSERT INTO session_stars(id,starred) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET starred=excluded.starred")
+            defer { sqlite3_finalize(flag) }
+            bind(id.uuidString, 1, flag); sqlite3_bind_int(flag, 2, starred ? 1 : 0); try step(flag)
+            let update = try prepare("UPDATE sessions SET starred=?,deadline=? WHERE id=?")
+            defer { sqlite3_finalize(update) }
+            sqlite3_bind_int(update, 1, starred ? 1 : 0)
+            if starred { sqlite3_bind_null(update, 2) }
+            else { sqlite3_bind_double(update, 2, now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) }
+            bind(id.uuidString, 3, update); try step(update)
+            try fault(.beforeCommit); try execute("COMMIT")
+        } catch { try? execute("ROLLBACK"); throw error }
+    }
+    public func protectArchive(id: UUID) throws -> SavedSession {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            let value = try load(id: id)
+            guard value.archived, value.archiveEligible, value.starred || value.expiry.map({ $0 > now() }) != false else {
+                throw StoreError(message: "The selected session has expired or is unavailable.")
+            }
+            let statement = try prepare("INSERT OR IGNORE INTO active_sessions VALUES(?)")
+            defer { sqlite3_finalize(statement) }
+            bind(id.uuidString, 1, statement); try step(statement)
+            try fault(.beforeCommit); try execute("COMMIT")
+            return value
+        } catch { try? execute("ROLLBACK"); throw error }
+    }
+    public func releaseArchive(id: UUID) throws {
+        let statement = try prepare("DELETE FROM active_sessions WHERE id=?")
+        defer { sqlite3_finalize(statement) }
+        bind(id.uuidString, 1, statement); try step(statement)
+    }
+    private var expiryEligibility: String {
+        "archived=1 AND eligible=1 AND starred=0 AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id)"
+    }
+    public func nextExpiry() throws -> Date? {
+        let statement = try prepare("SELECT MIN(deadline) FROM sessions WHERE \(expiryEligibility)")
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_step(statement) == SQLITE_ROW else { throw error() }
+        return sqlite3_column_type(statement, 0) == SQLITE_NULL ? nil : Date(timeIntervalSinceReferenceDate: sqlite3_column_double(statement, 0))
+    }
+    @discardableResult public func expireArchives() throws -> Int {
+        guard let deadline = try nextExpiry(), deadline <= now() else { return 0 }
+        return try remove(where: "\(expiryEligibility) AND deadline<=?", deadline: now())
+    }
+    public func deleteArchive(id: UUID) throws {
+        let count = try remove(where: "id=? AND \(expiryEligibility)", id: id)
+        guard count > 0 else { throw StoreError(message: "The session is protected or no longer available.") }
+    }
+    public func discardSession(id: UUID) throws {
+        // The caller freezes input and drains queued saves before this transaction.
+        // Active protection prevents archive actions, while explicit discard may end its own live session.
+        _ = try remove(where: "id=? AND starred=0", id: id, allowMissing: true)
+    }
+    @discardableResult private func remove(where predicate: String, id: UUID? = nil,
+                                           deadline: Date? = nil, allowMissing: Bool = false) throws -> Int {
+        try execute("BEGIN IMMEDIATE")
+        var count = 0
+        do {
+            if let id, allowMissing {
+                let flag = try prepare("SELECT starred FROM session_stars WHERE id=? UNION ALL SELECT starred FROM sessions WHERE id=?")
+                defer { sqlite3_finalize(flag) }
+                bind(id.uuidString, 1, flag); bind(id.uuidString, 2, flag)
+                while sqlite3_step(flag) == SQLITE_ROW {
+                    if sqlite3_column_int(flag, 0) != 0 { throw StoreError(message: "Unstar this session before discarding it.") }
+                }
+            }
+            for sql in ["INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE \(predicate)",
+                        "DELETE FROM session_stars WHERE id IN (SELECT id FROM sessions WHERE \(predicate))",
+                        "DELETE FROM sessions WHERE \(predicate)"] {
+                let statement = try prepare(sql)
+                defer { sqlite3_finalize(statement) }
+                if let id { bind(id.uuidString, 1, statement) }
+                if let deadline { sqlite3_bind_double(statement, 1, deadline.timeIntervalSinceReferenceDate) }
+                try step(statement)
+                count = Int(sqlite3_changes(db))
+            }
+            try fault(.beforeCommit); try execute("COMMIT")
+        } catch { try? execute("ROLLBACK"); throw error }
+        try? reconcile()
+        return count
+    }
+
+    public func retryPendingCleanup() throws {
+        let statement = try prepare("SELECT 1 FROM garbage LIMIT 1")
+        let pending = sqlite3_step(statement) == SQLITE_ROW
+        sqlite3_finalize(statement)
+        if pending { try reconcile() }
     }
     public func reconcile() throws {
         try fault(.cleanup)

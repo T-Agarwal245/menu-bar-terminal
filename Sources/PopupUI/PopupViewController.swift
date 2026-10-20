@@ -63,7 +63,16 @@ import TerminalCore
     }
 }
 
-@MainActor public final class PopupViewController: NSViewController {
+@MainActor public final class PopupViewController: NSViewController, NSMenuDelegate {
+    private let starButton = NSButton(checkboxWithTitle: "Star", target: nil, action: nil)
+    private let overflowButton = NSPopUpButton(frame: .zero, pullsDown: true)
+    private var discardMenuItem: NSMenuItem?
+    private var historyStars: [NSButton: UUID] = [:]
+    private var historyDeletes: [NSButton: UUID] = [:]
+    public var onSessionMenuTracking: ((Bool) -> Void)?
+    public private(set) var isTrackingSessionMenu = false
+    public var onHistoryStar: ((UUID, Bool) -> Void)?
+    public var onDeleteArchive: ((UUID) -> Void)?
     private let keepIdleButton = NSButton(checkboxWithTitle: "Keep idle", target: nil, action: nil)
     public var onShortcut: ((Shortcut) -> Void)?
     public var onNewSession: (() -> Void)?
@@ -254,7 +263,17 @@ import TerminalCore
         navigation.spacing = 4
         keepIdleButton.target = self
         keepIdleButton.action = #selector(toggleKeepIdle)
-        let footer = NSStackView(views: [newSessionButton, retryButton, keepIdleButton, quitButton])
+        starButton.target = self; starButton.action = #selector(toggleStar)
+        starButton.setAccessibilityLabel("Star current session")
+        overflowButton.addItem(withTitle: "More…")
+        let discard = NSMenuItem(title: "Close without saving", action: #selector(discardSession), keyEquivalent: "")
+        discard.target = self
+        overflowButton.menu?.autoenablesItems = false
+        overflowButton.menu?.delegate = self
+        overflowButton.menu?.addItem(discard)
+        discardMenuItem = discard
+        overflowButton.setAccessibilityLabel("Session actions")
+        let footer = NSStackView(views: [newSessionButton, retryButton, keepIdleButton, starButton, overflowButton, quitButton])
         footer.spacing = 12
         activityLabel.font = .systemFont(ofSize: 11)
         activityLabel.textColor = .secondaryLabelColor
@@ -312,6 +331,9 @@ import TerminalCore
         historyButton.isEnabled = !replacing
         reopenButton.isEnabled = !replacing && !historyItems.isEmpty
         for button in historyButtons.keys { button.isEnabled = !replacing }
+        for button in historyStars.keys { button.isEnabled = !replacing }
+        for (button, id) in historyDeletes { button.isEnabled = !replacing && historyItems.first(where: { $0.id == id })?.starred == false }
+        showActivity(terminal?.statusText ?? "")
     }
 
     public func showSessionError(_ error: String?) {
@@ -325,6 +347,9 @@ import TerminalCore
 
     public func showActivity(_ text: String) {
         keepIdleButton.state = terminal?.keepIdle == true ? .on : .off
+        starButton.state = terminal?.starred == true ? .on : .off
+        starButton.isEnabled = terminal?.isChangingStar != true && terminal?.isReplacing != true && terminal?.isSavingTransition != true
+        discardMenuItem?.isEnabled = terminal?.starred != true && terminal?.isChangingStar != true && terminal?.isReplacing != true && terminal?.isSavingTransition != true
         activityLabel.stringValue = text
         activityLabel.toolTip = text
     }
@@ -349,7 +374,7 @@ import TerminalCore
         historyItems = items
         reopenButton.isEnabled = !items.isEmpty && terminal?.isReplacing != true
         for row in historyRows.arrangedSubviews { historyRows.removeArrangedSubview(row); row.removeFromSuperview() }
-        historyButtons.removeAll()
+        historyButtons.removeAll(); historyStars.removeAll(); historyDeletes.removeAll()
         if items.isEmpty { historyRows.addArrangedSubview(NSTextField(labelWithString: "No archived sessions yet.")) }
         for item in items {
             let title = item.title.isEmpty ? "Saved session" : item.title
@@ -359,8 +384,22 @@ import TerminalCore
             button.lineBreakMode = .byTruncatingTail
             button.toolTip = title
             historyButtons[button] = item.id
-            historyRows.addArrangedSubview(button)
-            button.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
+            let star = NSButton(checkboxWithTitle: "Star", target: self, action: #selector(toggleHistoryStar(_:)))
+            star.state = item.starred ? .on : .off
+            star.isEnabled = terminal?.isReplacing != true
+            star.setAccessibilityLabel("Star " + title)
+            historyStars[star] = item.id
+            let delete = NSButton(title: "Delete permanently", target: self, action: #selector(deleteHistoryItem(_:)))
+            delete.isEnabled = !item.starred && terminal?.isReplacing != true
+            delete.setAccessibilityLabel("Delete permanently: " + title)
+            historyDeletes[delete] = item.id
+            let row = NSStackView(views: [button, star, delete])
+            row.spacing = 8
+            historyRows.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
+            button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            star.setContentHuggingPriority(.required, for: .horizontal)
+            delete.setContentHuggingPriority(.required, for: .horizontal)
             let metadata = HistoryMetadataField(labelWithString: item.directory + " · " + item.updated.formatted())
             metadata.lineBreakMode = .byTruncatingMiddle
             metadata.font = .systemFont(ofSize: 11)
@@ -386,6 +425,35 @@ import TerminalCore
         historyScroll.isHidden = true
         historyButton.title = "History"
         if view.window != nil { terminal?.openTerminal(); terminal?.attach(to: terminalContainer); terminal?.focus() }
+    }
+    public func menuWillOpen(_ menu: NSMenu) {
+        isTrackingSessionMenu = true; onSessionMenuTracking?(true)
+    }
+    public func menuDidClose(_ menu: NSMenu) {
+        isTrackingSessionMenu = false; onSessionMenuTracking?(false)
+    }
+    @objc private func toggleStar() {
+        guard let terminal else { return }
+        let value = starButton.state == .on
+        Task {
+            do { try await terminal.setStar(value) }
+            catch { showSessionError(error.localizedDescription) }
+            showActivity(terminal.statusText)
+        }
+    }
+    @objc private func discardSession() {
+        guard let terminal else { return }
+        Task {
+            do { try await terminal.closeWithoutSaving() }
+            catch { showSessionError(error.localizedDescription) }
+            showActivity(terminal.statusText)
+        }
+    }
+    @objc private func toggleHistoryStar(_ sender: NSButton) {
+        if let id = historyStars[sender] { sender.isEnabled = false; onHistoryStar?(id, sender.state == .on) }
+    }
+    @objc private func deleteHistoryItem(_ sender: NSButton) {
+        if let id = historyDeletes[sender] { sender.isEnabled = false; onDeleteArchive?(id) }
     }
     @objc private func toggleKeepIdle() { terminal?.keepIdle = keepIdleButton.state == .on }
     @objc private func openHistory() { if isShowingHistory { showTerminal() } else { onHistory?() } }

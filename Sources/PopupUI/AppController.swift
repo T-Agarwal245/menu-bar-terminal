@@ -153,6 +153,27 @@ import TerminalCore
                 } catch { content.showSessionError(error.localizedDescription) }
             }
         }
+        content.onSessionMenuTracking = { [weak self] tracking in
+            guard let self else { return }
+            if tracking { removeDismissalMonitors() }
+            else if popover.isShown { installDismissalMonitors() }
+        }
+        content.onHistoryStar = { [weak self] id, starred in
+            guard let self else { return }
+            Task {
+                do { try await persistence.setStar(id, starred: starred, requireArchive: true) }
+                catch { content.showSessionError(error.localizedDescription) }
+                refreshHistory()
+            }
+        }
+        content.onDeleteArchive = { [weak self] id in
+            guard let self else { return }
+            Task {
+                do { try await persistence.deleteArchive(id) }
+                catch { content.showSessionError(error.localizedDescription) }
+                refreshHistory()
+            }
+        }
         content.onSelectArchive = { [weak self] id in self?.activateArchive(id) }
         terminal.onHistoryChanged = { [weak self] in self?.refreshHistory() }
         terminal.onNotice = { [weak self] text in self?.content.showNotice(text) }

@@ -6,13 +6,14 @@ private actor StoreWorker {
     private var store: TranscriptStore?
     var failure: TranscriptStore.FailurePoint?
     private var writesBeforeFailure = 0
-    init(root: URL) { self.root = root }
+    let now: @Sendable () -> Date
+    init(root: URL, now: @escaping @Sendable () -> Date) { self.root = root; self.now = now }
     func setFailure(_ failure: TranscriptStore.FailurePoint?, afterWrites: Int) {
         self.failure = failure; writesBeforeFailure = afterWrites
     }
     private func opened() throws -> TranscriptStore {
         if let store { return store }
-        let value = try TranscriptStore(root: root)
+        let value = try TranscriptStore(root: root, now: now)
         try value.recoverInterruptedSessions()
         store = value; return value
     }
@@ -24,6 +25,23 @@ private actor StoreWorker {
         value.snapshot = try capture.snapshot.encoded()
         value.searchableText = capture.snapshot.retainedText
         try store.save(value)
+    }
+    func star(_ id: UUID, _ starred: Bool, requireArchive: Bool) throws {
+        let store = try opened(); store.failAt = failure; try store.setStar(id: id, starred: starred, requireArchive: requireArchive)
+    }
+    func protect(_ id: UUID) throws -> SavedSession {
+        let store = try opened(); store.failAt = failure; return try store.protectArchive(id: id)
+    }
+    func release(_ id: UUID) throws { try opened().releaseArchive(id: id) }
+    func delete(_ id: UUID, discard: Bool) throws {
+        let store = try opened(); store.failAt = failure
+        if discard { try store.discardSession(id: id) } else { try store.deleteArchive(id: id) }
+    }
+    func retention() throws -> (Date?, Int) {
+        let store = try opened(); store.failAt = failure
+        let count = try store.expireArchives()
+        try? store.retryPendingCleanup()
+        return (try store.nextExpiry(), count)
     }
     func read() throws -> [SavedSession] { try opened().loadAll() }
     func metadata() throws -> [SavedSession] { try opened().loadAll(includeSnapshots: false) }
@@ -54,7 +72,33 @@ private actor StoreWorker {
     public private(set) var successfulWrites = 0
     public private(set) var capturedCompletions = 0
     public var hasUnsavedOutput: Bool { pending != nil || writing || error != nil }
-    public init(root: URL) { self.root = root; worker = StoreWorker(root: root) }
+    public var onRetentionChanged: (() -> Void)?
+    public var onArchivesRemoved: (() -> Void)?
+    public init(root: URL, now: @escaping @Sendable () -> Date = Date.init) {
+        self.root = root; worker = StoreWorker(root: root, now: now)
+    }
+    public func setStar(_ id: UUID, starred: Bool, requireArchive: Bool = false) async throws {
+        try await worker.star(id, starred, requireArchive: requireArchive); onRetentionChanged?()
+    }
+    public func protectArchive(_ id: UUID) async throws -> SavedSession {
+        let value = try await worker.protect(id); onRetentionChanged?(); return value
+    }
+    public func releaseArchive(_ id: UUID) async {
+        do { try await worker.release(id); onRetentionChanged?() }
+        catch { onError?(error.localizedDescription) }
+    }
+    public func deleteArchive(_ id: UUID) async throws {
+        try await worker.delete(id, discard: false); onRetentionChanged?(); onArchivesRemoved?()
+    }
+    public func discardSession(_ id: UUID) async throws {
+        await abandonPending()
+        try await worker.delete(id, discard: true); onRetentionChanged?()
+    }
+    public func reconcileRetention() async throws -> Date? {
+        let (next, removed) = try await worker.retention()
+        if removed > 0 { onArchivesRemoved?() }
+        return next
+    }
     public func checkpoint(id: UUID, snapshot: RenderedSnapshot, record: CommandRecord?, directory: String,
                            archived: Bool = false, draft: EditableDraft? = nil) {
         guard record != nil || draft?.text.isEmpty == false else { return }
@@ -80,6 +124,7 @@ private actor StoreWorker {
             do {
                 try await worker.save(value)
                 successfulWrites += 1; writing = false
+                onRetentionChanged?()
                 if pending != nil { pump() } else { finish(nil) }
             } catch {
                 writing = false
@@ -107,9 +152,11 @@ private actor StoreWorker {
         try await flush(); return try await worker.read()
     }
     public func history(excluding id: UUID) async throws -> [SavedSession] {
-        try await worker.metadata().filter { $0.archived && $0.archiveEligible && $0.id != id }
+        _ = try await reconcileRetention()
+        return try await worker.metadata().filter { $0.archived && $0.archiveEligible && $0.id != id }
     }
     public func loadArchive(_ id: UUID) async throws -> (SavedSession, RenderedSnapshot) {
+        _ = try await reconcileRetention()
         let value = try await worker.load(id)
         guard value.archived && value.archiveEligible else { throw CocoaError(.fileReadNoSuchFile) }
         return (value, try RenderedSnapshot.decode(value.snapshot))
@@ -125,10 +172,12 @@ private actor StoreWorker {
     public func archiveStable(_ id: UUID) async throws {
         await abandonPending()
         try await worker.archive(id)
+        onRetentionChanged?()
     }
     public func archive(_ id: UUID) async throws {
         try await flush()
         try await worker.archive(id)
+        onRetentionChanged?()
     }
     public func discardUnusedCheckpoint(_ id: UUID) async throws {
         try await flush(); try await worker.discardUnused(id)

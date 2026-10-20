@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Close without saving
-For an unstarred session, Close without saving SHALL terminate its owned work and discard the session transcript without creating an archive or Recently deleted entry. For starred active sessions this action SHALL be disabled and greyed out.
+For an unstarred session, Close without saving SHALL terminate its owned work and discard the session transcript without creating an archive or Recently deleted entry. For starred active sessions this action SHALL be disabled and greyed out. Protection SHALL be rechecked transactionally at action time; stale actions SHALL NOT discard starred content. For a resumed unstarred session, discard SHALL remove the entire logical transcript, including prior saved segments.
 
 #### Scenario: Discard unstarred work
 - **WHEN** the user invokes Close without saving on an unstarred session

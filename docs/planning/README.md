@@ -4,7 +4,7 @@ The former `build-menu-bar-terminal` change has been superseded by the ordered c
 
 ## How to use the series
 
-`create-menu-bar-popup` and `embed-interactive-terminal` are complete and archived. `track-shell-jobs-and-ownership` and `add-new-session-action` are complete and archived. `prove-transcript-continuation` is complete and archived. `persist-session-transcripts` is complete and archived. History and session reopening, automatic idle lifecycle, and draft preservation are also complete and archived. Continue with `add-stars-and-archive-expiry` (stars and archive retention). Verify and archive each prerequisite before starting its successor. All planning artifacts exist, but artifact readiness is not dependency readiness: OpenSpec does not enforce these cross-change dependencies. Each successor assumes the previous increments have landed; reconcile its delta with the resulting main specs and actual implementation before applying. Later changes may be revised after the adapter/process feasibility results.
+`create-menu-bar-popup` and `embed-interactive-terminal` are complete and archived. `track-shell-jobs-and-ownership` and `add-new-session-action` are complete and archived. `prove-transcript-continuation` is complete and archived. `persist-session-transcripts` is complete and archived. History and session reopening, automatic idle lifecycle, and draft preservation are also complete and archived. Stars and archive retention are complete and archived. Continue with `add-archive-deletion-recovery` (deletion recovery and bulk actions). Verify and archive each prerequisite before starting its successor. All planning artifacts exist, but artifact readiness is not dependency readiness: OpenSpec does not enforce these cross-change dependencies. Each successor assumes the previous increments have landed; reconcile its delta with the resulting main specs and actual implementation before applying. Later changes may be revised after the adapter/process feasibility results.
 
 Early increments intentionally expose less behavior: the first popup is a placeholder, the first terminal retains its shell when hidden, draft switching remains blocked until draft capture, and recovery appears only after retention. These are intermediate development milestones, not the full product contract. Resource and correctness checks belong in each increment; the final change verifies combined behavior.
 
@@ -21,7 +21,7 @@ Early increments intentionally expose less behavior: the first popup is a placeh
 | 07 | [add-history-and-session-reopening](../../openspec/changes/archive/2026-10-19-add-history-and-session-reopening/proposal.md) | History and Reopen last show retained output beside a fresh shell in its saved directory (home fallback); rearchival replaces the same entry and refreshes metadata/expiry. | persist-session-transcripts | 5 |
 | 08 | [automate-idle-session-lifecycle](../../openspec/changes/archive/2026-10-19-automate-idle-session-lifecycle/proposal.md) | Safely idle work archives on dismissal, active work survives, Keep idle retains sessions, and hidden completion stays unread until its terminal is opened. | add-history-and-session-reopening | 5 |
 | 09 | [preserve-drafts-and-grace-period](../../openspec/changes/archive/2026-10-20-preserve-drafts-and-grace-period/proposal.md) | Hidden drafts retain the shell for five minutes, then archive text/cursor; reopening restores editable input without executing it. | automate-idle-session-lifecycle | 6 |
-| 10 | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) | Unstarred archives expire after seven days, stars persist and protect deletion, and unstar resets a full week. | preserve-drafts-and-grace-period | 6 |
+| 10 | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) | Unstarred archives expire after seven days, stars persist and protect deletion, and unstar resets a full week. | preserve-drafts-and-grace-period | 6 |
 | 11 | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) | Individual delete offers 30-minute recovery, Recently deleted supports restore/purge, and bulk deletion defaults to permanent while sparing stars. | add-stars-and-archive-expiry | 5 |
 | 12 | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) | Search covers retained command/output text; details show retention, and selected or all retained output can be copied/exported without a shell. | add-archive-deletion-recovery | 5 |
 | 13 | [verify-and-package-menu-bar-terminal](../../openspec/changes/verify-and-package-menu-bar-terminal/proposal.md) | A clean-build local app bundle and run documentation accompany recorded lifecycle, retention, and resource acceptance evidence. | add-history-search-and-export | 5 |
@@ -32,22 +32,22 @@ Every original requirement is assigned to one successor delta. The Application q
 
 | Original capability | Original requirement | Successor change |
 | --- | --- | --- |
-| `archive-retention` | Seven-day archive expiry | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
-| `archive-retention` | Star and unstar deadline reset | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
-| `archive-retention` | Starred deletion protection | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `archive-retention` | Seven-day archive expiry | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
+| `archive-retention` | Star and unstar deadline reset | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
+| `archive-retention` | Starred deletion protection | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
 | `archive-retention` | Recoverable individual deletion | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
 | `archive-retention` | Recently deleted section | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
 | `archive-retention` | Bulk archive deletion | [add-archive-deletion-recovery](../../openspec/changes/add-archive-deletion-recovery/proposal.md) |
 | `menu-bar-interface` | Menu bar popup access | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/proposal.md) |
-| `menu-bar-interface` | Terminal layout and session controls | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `menu-bar-interface` | Terminal layout and session controls | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
 | `menu-bar-interface` | Recent archive and in-place history navigation | [add-history-and-session-reopening](../../openspec/changes/archive/2026-10-19-add-history-and-session-reopening/proposal.md) |
 | `menu-bar-interface` | Status and unread completion | [automate-idle-session-lifecycle](../../openspec/changes/archive/2026-10-19-automate-idle-session-lifecycle/proposal.md) |
 | `menu-bar-interface` | Expanded archive details | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
 | `resource-management` | No per-archive running work | [embed-interactive-terminal](../../openspec/changes/archive/2026-10-16-embed-interactive-terminal/proposal.md) |
 | `resource-management` | Bounded output handling | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
-| `resource-management` | Consolidated deadlines and event-driven activity | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `resource-management` | Consolidated deadlines and event-driven activity | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
 | `resource-management` | Measured idle efficiency | [verify-and-package-menu-bar-terminal](../../openspec/changes/verify-and-package-menu-bar-terminal/proposal.md) |
-| `session-history` | Durable session transcripts | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `session-history` | Durable session transcripts | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
 | `session-history` | Fresh-shell continuation | [add-history-and-session-reopening](../../openspec/changes/archive/2026-10-19-add-history-and-session-reopening/proposal.md) |
 | `session-history` | Last-command titles | [add-history-and-session-reopening](../../openspec/changes/archive/2026-10-19-add-history-and-session-reopening/proposal.md) |
 | `session-history` | Search and output access | [add-history-search-and-export](../../openspec/changes/add-history-search-and-export/proposal.md) |
@@ -57,7 +57,7 @@ Every original requirement is assigned to one successor delta. The Application q
 | `terminal-session-lifecycle` | Keep idle | [automate-idle-session-lifecycle](../../openspec/changes/archive/2026-10-19-automate-idle-session-lifecycle/proposal.md) |
 | `terminal-session-lifecycle` | Draft grace period and restoration | [preserve-drafts-and-grace-period](../../openspec/changes/archive/2026-10-20-preserve-drafts-and-grace-period/proposal.md) |
 | `terminal-session-lifecycle` | Archive switching safety | [preserve-drafts-and-grace-period](../../openspec/changes/archive/2026-10-20-preserve-drafts-and-grace-period/proposal.md) |
-| `terminal-session-lifecycle` | Close without saving | [add-stars-and-archive-expiry](../../openspec/changes/add-stars-and-archive-expiry/proposal.md) |
+| `terminal-session-lifecycle` | Close without saving | [add-stars-and-archive-expiry](../../openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/proposal.md) |
 | `terminal-session-lifecycle` | Application quit | [track-shell-jobs-and-ownership](../../openspec/changes/archive/2026-10-16-track-shell-jobs-and-ownership/proposal.md) |
 
 ## Original task coverage

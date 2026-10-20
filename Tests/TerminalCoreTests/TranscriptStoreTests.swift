@@ -17,10 +17,11 @@ final class TranscriptStoreTests: XCTestCase {
             let path = root(); defer { try? FileManager.default.removeItem(at: path) }
             let store = try TranscriptStore(root: path)
             let snapshot = RenderedSnapshot(rows: [RenderedSnapshot.Row]())
-            let first = SavedSession(id: UUID(), directory: "/tmp", title: "", result: nil, archived: true,
+            var first = SavedSession(id: UUID(), directory: "/tmp", title: "", result: nil, archived: true,
                 snapshot: try snapshot.encoded(), searchableText: "", draft: EditableDraft(text: "first\n世界", cursor: 3))
             XCTAssertTrue(first.archiveEligible)
             try store.save(first)
+            first.expiry = try store.load(id: first.id).expiry
             var second = first
             second.draft = EditableDraft(text: "new draft", cursor: 8)
             second.snapshot = try value(text: "new output").snapshot
@@ -31,6 +32,7 @@ final class TranscriptStoreTests: XCTestCase {
             try store.recoverInterruptedSessions()
             XCTAssertEqual(try store.load(id: first.id).draft, first.draft)
             try store.save(second)
+            second.expiry = try store.load(id: second.id).expiry
             XCTAssertEqual(try store.loadAll(), [second])
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(at: path, includingPropertiesForKeys: nil)
                 .filter { $0.pathExtension == "snapshot" }.count, 1)
@@ -114,6 +116,7 @@ final class TranscriptStoreTests: XCTestCase {
         var second = try value(text: "second"); second.archived = true
         second.updated = first.updated.addingTimeInterval(1)
         try store.save(first); try store.save(second)
+        second.expiry = try store.load(id: second.id).expiry
         let files = try FileManager.default.contentsOfDirectory(at: path, includingPropertiesForKeys: nil)
         try FileManager.default.removeItem(at: files.first { $0.lastPathComponent.hasPrefix(first.id.uuidString) }!)
         let metadata = try store.loadAll(includeSnapshots: false)
@@ -172,6 +175,7 @@ final class TranscriptStoreTests: XCTestCase {
         let completed = try value(text: "completed")
         var retained = try value(); retained.title = ""; retained.archived = true
         try store.save(completed); try store.save(retained)
+        retained.expiry = try store.load(id: retained.id).expiry
         let unusedID = UUID()
         try Data().write(to: path.appendingPathComponent("unused.snapshot"))
         try sql(path, "INSERT INTO sessions(id,file,directory,title,updated,archived,text,eligible) VALUES('\(unusedID)','unused.snapshot','/tmp','draft is not evidence',0,1,'partial output',0)")
