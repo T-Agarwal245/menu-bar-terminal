@@ -1,6 +1,6 @@
 import Foundation
 
-/// One wakeup for archive expiry and draft grace; neither source owns a timer.
+/// One wakeup for ordinary/recovery archive expiry and draft grace; no per-item timers.
 @MainActor public final class DeadlineScheduler {
     private var work: DispatchWorkItem?
     public private(set) var scheduledDelay: TimeInterval?

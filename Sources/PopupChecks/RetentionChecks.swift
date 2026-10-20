@@ -35,7 +35,7 @@ import TerminalCore
     let rowStar = descendants(controller.content.view).compactMap { $0 as? NSButton }
         .first { $0.accessibilityLabel() == "Star print STARRED_HISTORY_OUTPUT" }!
     let delete = descendants(controller.content.view).compactMap { $0 as? NSButton }
-        .first { $0.title == "Delete permanently" }!
+        .first { $0.title == "Delete" }!
     check(!delete.isEnabled, "Starred History delete is disabled")
     rowStar.performClick(nil)
     try await awaitCondition("History unstar persists without reordering") { controller.content.historyItems.first?.starred == false }

@@ -27,11 +27,12 @@ import TerminalCore
     private var pendingShow = false
     private var presentationTask: Task<Void, Never>?
 
-    public init(defaults: UserDefaults = .standard, storageRoot: URL? = nil, draftNow: (() -> TimeInterval)? = nil) {
+    public init(defaults: UserDefaults = .standard, storageRoot: URL? = nil, draftNow: (() -> TimeInterval)? = nil,
+                storageNow: @escaping @Sendable () -> Date = Date.init) {
         terminal = TerminalAdapter(draftNow: draftNow)
         let root = storageRoot ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MenuBarTerminal", isDirectory: true)
-        persistence = SessionPersistence(root: root)
+        persistence = SessionPersistence(root: root, now: storageNow)
         registrar = HotKeyRegistrar()
         shortcuts = ShortcutCoordinator(registrar: registrar, preferences: ShortcutPreferences(defaults: defaults))
         super.init()
@@ -142,7 +143,7 @@ import TerminalCore
         updateStatus()
         content.onHistory = { [weak self] in
             guard let self else { return }
-            content.showHistory(); refreshHistory()
+            refreshHistory(show: true)
         }
         content.onReopenLast = { [weak self] in
             guard let self else { return }
@@ -168,11 +169,19 @@ import TerminalCore
         }
         content.onDeleteArchive = { [weak self] id in
             guard let self else { return }
-            Task {
-                do { try await persistence.deleteArchive(id) }
-                catch { content.showSessionError(error.localizedDescription) }
-                refreshHistory()
-            }
+            mutateHistory { try await self.persistence.deleteArchive(id) }
+        }
+        content.onRestoreArchive = { [weak self] id in
+            self?.mutateHistory { [weak self] in try await self?.persistence.restoreArchive(id) }
+        }
+        content.onPurgeArchive = { [weak self] id in
+            self?.mutateHistory { [weak self] in try await self?.persistence.purgeArchive(id) }
+        }
+        content.onPurgeRecentlyDeleted = { [weak self] in
+            self?.mutateHistory { [weak self] in try await self?.persistence.purgeRecentlyDeleted() }
+        }
+        content.onDeleteAllArchives = { [weak self] recoverable in
+            self?.mutateHistory { [weak self] in try await self?.persistence.deleteAllArchives(recoverable: recoverable) }
         }
         content.onSelectArchive = { [weak self] id in self?.activateArchive(id) }
         terminal.onHistoryChanged = { [weak self] in self?.refreshHistory() }
@@ -251,6 +260,15 @@ import TerminalCore
         guard pendingShow, presentationTask == nil else { return }
         presentationTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            if content.isShowingHistory {
+                do {
+                    let items = try await persistence.historyContents(excluding: terminal.logicalIdentity)
+                    content.updateHistory(items.archives, recentlyDeleted: items.recentlyDeleted)
+                } catch {
+                    content.updateHistory([])
+                    content.showSessionError(error.localizedDescription)
+                }
+            }
             // Status items can exist before their system-owned anchor is ready.
             // Retry only this user request, for at most one second; never poll at idle.
             for attempt in 0..<40 {
@@ -302,13 +320,16 @@ import TerminalCore
     }
 
     public func closePopup(restoringFocus: Bool) {
+        historyPresentationRequested = false
         content.cancelConfirmation()
+        content.cancelHistoryActions()
         cancelPresentation()
         restoreFocusOnClose = restoringFocus
         popover.performClose(nil)
     }
 
     public func popoverDidClose(_ notification: Notification) {
+        content.cancelHistoryActions()
         removeDismissalMonitors()
         if !quitting { terminal.saveOnHide() }
         content.detachTerminal()
@@ -375,13 +396,34 @@ import TerminalCore
         }
     }
 
-    public func refreshHistory() {
+    private var historyRefreshGeneration = 0
+    private var historyPresentationRequested = false
+    private func mutateHistory(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !content.isHistoryBusy, !terminal.isReplacing else { return }
+        content.setHistoryBusy(true)
+        Task {
+            do { try await operation() }
+            catch { content.showSessionError(error.localizedDescription) }
+            content.setHistoryBusy(false)
+            refreshHistory()
+        }
+    }
+    public func refreshHistory(show: Bool = false) {
+        if show { historyPresentationRequested = true }
+        historyRefreshGeneration += 1
+        let generation = historyRefreshGeneration
         Task {
             do {
                 let identity = terminal.logicalIdentity
-                let items = try await persistence.history(excluding: identity)
-                if terminal.logicalIdentity == identity { content.updateHistory(items) }
-                else { refreshHistory() }
+                let items = try await persistence.historyContents(excluding: identity)
+                guard generation == historyRefreshGeneration else { return }
+                if terminal.logicalIdentity == identity {
+                    content.updateHistory(items.archives, recentlyDeleted: items.recentlyDeleted)
+                    if historyPresentationRequested {
+                        historyPresentationRequested = false
+                        content.showHistory()
+                    }
+                } else { refreshHistory(show: show) }
             }
             catch { content.showSessionError(error.localizedDescription) }
         }

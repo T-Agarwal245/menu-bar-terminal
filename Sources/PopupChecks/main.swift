@@ -48,8 +48,16 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     let defaults = UserDefaults(suiteName: suite)!
     let draftClock = DraftCheckClock()
     let draftNow: (() -> TimeInterval)? = CommandLine.arguments.contains("--drafts-only") ? { draftClock.now } : nil
-    let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot, draftNow: draftNow)
+    let recoveryClock = RecoveryCheckClock()
+    let useRecoveryClock = CommandLine.arguments.contains("--recovery-only")
+    let storageNow: @Sendable () -> Date = { useRecoveryClock ? recoveryClock.now() : Date() }
+    let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot, draftNow: draftNow, storageNow: storageNow)
     controller.start()
+    if CommandLine.arguments.contains("--recovery-only") {
+        try await checkRecovery(controller, clock: recoveryClock)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--retention-only") {
         try await checkRetention(controller)
         print("PASS: Native popup integration checks complete")

@@ -37,6 +37,16 @@ private actor StoreWorker {
         let store = try opened(); store.failAt = failure
         if discard { try store.discardSession(id: id) } else { try store.deleteArchive(id: id) }
     }
+    func restore(_ id: UUID) throws {
+        let store = try opened(); store.failAt = failure; try store.restoreArchive(id: id)
+    }
+    func purge(_ id: UUID?) throws {
+        let store = try opened(); store.failAt = failure
+        if let id { try store.purgeArchive(id: id) } else { try store.purgeRecentlyDeleted() }
+    }
+    func deleteAll(recoverable: Bool) throws {
+        let store = try opened(); store.failAt = failure; try store.deleteAllArchives(recoverable: recoverable)
+    }
     func retention() throws -> (Date?, Int) {
         let store = try opened(); store.failAt = failure
         let count = try store.expireArchives()
@@ -89,6 +99,19 @@ private actor StoreWorker {
     }
     public func deleteArchive(_ id: UUID) async throws {
         try await worker.delete(id, discard: false); onRetentionChanged?(); onArchivesRemoved?()
+    }
+    public func restoreArchive(_ id: UUID) async throws {
+        defer { onRetentionChanged?(); onArchivesRemoved?() }
+        try await worker.restore(id)
+    }
+    public func purgeArchive(_ id: UUID) async throws {
+        try await worker.purge(id); onRetentionChanged?(); onArchivesRemoved?()
+    }
+    public func purgeRecentlyDeleted() async throws {
+        try await worker.purge(nil); onRetentionChanged?(); onArchivesRemoved?()
+    }
+    public func deleteAllArchives(recoverable: Bool) async throws {
+        try await worker.deleteAll(recoverable: recoverable); onRetentionChanged?(); onArchivesRemoved?()
     }
     public func discardSession(_ id: UUID) async throws {
         await abandonPending()
@@ -152,13 +175,22 @@ private actor StoreWorker {
         try await flush(); return try await worker.read()
     }
     public func history(excluding id: UUID) async throws -> [SavedSession] {
+        try await historyContents(excluding: id).archives
+    }
+    public struct HistoryContents: Sendable {
+        public let archives: [SavedSession]
+        public let recentlyDeleted: [SavedSession]
+    }
+    public func historyContents(excluding id: UUID) async throws -> HistoryContents {
         _ = try await reconcileRetention()
-        return try await worker.metadata().filter { $0.archived && $0.archiveEligible && $0.id != id }
+        let values = try await worker.metadata().filter { $0.archived && $0.archiveEligible && $0.id != id }
+        return HistoryContents(archives: values.filter { !$0.isRecentlyDeleted },
+                               recentlyDeleted: values.filter { $0.isRecentlyDeleted })
     }
     public func loadArchive(_ id: UUID) async throws -> (SavedSession, RenderedSnapshot) {
         _ = try await reconcileRetention()
         let value = try await worker.load(id)
-        guard value.archived && value.archiveEligible else { throw CocoaError(.fileReadNoSuchFile) }
+        guard value.archived && value.archiveEligible && !value.isRecentlyDeleted else { throw CocoaError(.fileReadNoSuchFile) }
         return (value, try RenderedSnapshot.decode(value.snapshot))
     }
     public func stableSave(_ id: UUID) async -> SavedSession? {

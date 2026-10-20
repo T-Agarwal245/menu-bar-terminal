@@ -152,4 +152,81 @@ import TerminalCore
         XCTAssertEqual(saved?.starred, true)
         XCTAssertFalse(saved?.searchableText.contains("PARTIAL_EXCLUDED") ?? true)
     }
+    func testRecoveryRestoreAndStaleActivationLeaveRunningWorkAndDraftUntouched() async throws {
+        let (adapter, root, clock) = fixture()
+        defer { adapter.stop(); try? FileManager.default.removeItem(at: root) }
+        try await complete(adapter)
+        let id = adapter.logicalIdentity
+        adapter.replaceSession()
+        try await until { !adapter.isReplacing && adapter.logicalIdentity != id && adapter.session.promptInputEmpty == true }
+        let persistence = adapter.persistence!
+        let target = try await persistence.loadArchive(id)
+        clock.advance(TranscriptStore.retention - 3600)
+        try await persistence.deleteArchive(id)
+        let contents = try await persistence.historyContents(excluding: adapter.logicalIdentity)
+        XCTAssertTrue(contents.archives.isEmpty)
+        XCTAssertEqual(contents.recentlyDeleted.map(\.id), [id])
+        do { _ = try await persistence.loadArchive(id); XCTFail("Recovery cannot be activated") } catch {}
+        adapter.send("sleep 30\n")
+        try await until { adapter.session.currentCommand == "sleep 30" }
+        let identity = adapter.session.identity, pid = adapter.session.pid
+        do { try await adapter.switchArchive(to: target, expectedIdentity: identity); XCTFail("Stale target cannot open") } catch {}
+        XCTAssertEqual(adapter.session.identity, identity)
+        clock.advance(600)
+        try await persistence.restoreArchive(id)
+        let restored = try await persistence.loadArchive(id)
+        XCTAssertEqual(restored.0.updated, target.0.updated)
+        XCTAssertEqual(restored.0.expiry, clock.now() + 3600)
+        XCTAssertEqual(restored.1, target.1)
+        XCTAssertEqual(adapter.session.identity, identity)
+        XCTAssertEqual(adapter.session.pid, pid)
+        XCTAssertEqual(adapter.session.currentCommand, "sleep 30")
+        adapter.send("\u{3}")
+        try await until { adapter.session.promptInputEmpty == true }
+        adapter.send("unfinished draft")
+        try await until { adapter.session.promptInputEmpty == false }
+        let display = adapter.displayText
+        try await persistence.deleteArchive(id)
+        try await persistence.restoreArchive(id)
+        XCTAssertEqual(adapter.session.identity, identity)
+        XCTAssertEqual(adapter.session.pid, pid)
+        XCTAssertEqual(adapter.displayText, display)
+        XCTAssertEqual(adapter.session.promptInputEmpty, false)
+    }
+    func testQueuedCapturesAndWakeCannotResurrectRecovery() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("queued-recovery-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let clock = Clock(), persistence = SessionPersistence(root: root, now: { clock.now() })
+        let id = UUID(), snapshot = RenderedSnapshot(rows: [])
+        let original = SavedSession(id: id, directory: "/tmp", title: "saved", result: 0,
+                                    archived: true, snapshot: Data(), searchableText: "")
+        persistence.checkpointSaved(original, snapshot: snapshot, archived: true)
+        try await persistence.flush()
+        try await persistence.deleteArchive(id)
+        persistence.checkpointSaved(original, snapshot: snapshot, archived: true)
+        try await persistence.flush()
+        let recovery = try await persistence.historyContents(excluding: UUID())
+        XCTAssertTrue(recovery.archives.isEmpty)
+        XCTAssertEqual(recovery.recentlyDeleted.map(\.id), [id])
+        let adapter = TerminalAdapter()
+        defer { adapter.stop() }
+        adapter.persistence = persistence
+        try await until { adapter.deadlineScheduler.scheduledDelay != nil }
+        XCTAssertLessThan(adapter.deadlineScheduler.scheduledDelay!, 1801)
+        clock.advance(TranscriptStore.recoveryWindow)
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        // The wake observer must drive reconciliation without a History read or extra timer.
+        for _ in 0..<100 {
+            if await persistence.stableSave(id) == nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let removed = await persistence.stableSave(id)
+        XCTAssertNil(removed)
+        persistence.checkpointSaved(original, snapshot: snapshot, archived: true)
+        try await persistence.flush()
+        let afterStale = await persistence.stableSave(id)
+        XCTAssertNil(afterStale)
+        do { try await persistence.restoreArchive(id); XCTFail("Overdue recovery cannot restore") } catch {}
+    }
+
 }

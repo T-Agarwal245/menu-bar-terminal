@@ -10,6 +10,10 @@ public struct SavedSession: Codable, Sendable, Equatable {
     public var updated: Date
     public var starred: Bool = false
     public var expiry: Date?
+    public var deletedAt: Date?
+    public var deleteAfter: Date?
+    public var remainingRetention: TimeInterval?
+    public var isRecentlyDeleted: Bool { deletedAt != nil }
     public var archived: Bool
     public var snapshot: Data
     public var searchableText: String
@@ -36,6 +40,7 @@ public final class TranscriptStore: @unchecked Sendable {
     public let root: URL
     private var db: OpaquePointer?
     public static let retention: TimeInterval = 604800
+    public static let recoveryWindow: TimeInterval = 1800
     private let now: () -> Date
     /// Fault injection is configured only by the store's serial owner.
     public var failAt: FailurePoint?
@@ -61,7 +66,7 @@ public final class TranscriptStore: @unchecked Sendable {
             let statement = try prepare("PRAGMA user_version")
             if sqlite3_step(statement) == SQLITE_ROW { version = sqlite3_column_int(statement, 0) }
             sqlite3_finalize(statement)
-            guard version <= 4 else { throw StoreError(message: "Session storage was created by a newer app.") }
+            guard version <= 5 else { throw StoreError(message: "Session storage was created by a newer app.") }
             try execute("BEGIN IMMEDIATE")
             do {
                 try execute("""
@@ -84,10 +89,22 @@ public final class TranscriptStore: @unchecked Sendable {
                     defer { sqlite3_finalize(migration) }
                     try step(migration)
                 }
+                if version < 5 {
+                    let columns = try prepare("PRAGMA table_info(sessions)")
+                    var names = Set<String>()
+                    while sqlite3_step(columns) == SQLITE_ROW { names.insert(text(columns, 1)) }
+                    sqlite3_finalize(columns)
+                    for name in ["deleted_at", "delete_after", "remaining_retention"] where !names.contains(name) {
+                        try execute("ALTER TABLE sessions ADD COLUMN \(name) REAL")
+                    }
+                }
                 try execute("CREATE INDEX IF NOT EXISTS archive_expiry ON sessions(deadline) WHERE archived=1 AND eligible=1 AND starred=0")
+                try execute("CREATE INDEX IF NOT EXISTS recovery_expiry ON sessions(delete_after) WHERE deleted_at IS NOT NULL")
+                // Durable tombstones prevent delayed saves or Star actions resurrecting purged identities.
+                try execute("CREATE TABLE IF NOT EXISTS removed_sessions(id TEXT PRIMARY KEY)")
                 try execute("CREATE TABLE IF NOT EXISTS session_stars(id TEXT PRIMARY KEY, starred INTEGER NOT NULL)")
                 try execute("CREATE TABLE IF NOT EXISTS active_sessions(id TEXT PRIMARY KEY)")
-                try execute("PRAGMA user_version=4; COMMIT")
+                try execute("PRAGMA user_version=5; COMMIT")
             } catch { try? execute("ROLLBACK"); throw error }
             try reconcile()
         } catch { sqlite3_close(db); db = nil; throw error }
@@ -123,6 +140,8 @@ public final class TranscriptStore: @unchecked Sendable {
         guard fsync(fd) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
     }
     public func save(_ value: SavedSession) throws {
+        // A capture queued before deletion has no authority to replace recovery state.
+        guard try isWritable(id: value.id) else { return }
         if let draft = value.draft, !draft.isValid { throw CocoaError(.fileReadCorruptFile) }
         guard value.archiveEligible else {
             try discardUnusedCheckpoint(id: value.id)
@@ -153,6 +172,7 @@ public final class TranscriptStore: @unchecked Sendable {
         try fault(.afterFile)
         try execute("BEGIN IMMEDIATE")
         do {
+            try requireWritable(id: value.id)
             let old = try prepare("INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE id=?")
             bind(value.id.uuidString, 1, old)
             defer { sqlite3_finalize(old) }
@@ -196,7 +216,7 @@ public final class TranscriptStore: @unchecked Sendable {
     private func read(includeSnapshots: Bool, id: UUID? = nil) throws -> [SavedSession] {
         let retainedText = includeSnapshots ? "text" : "''"
         let filter = id == nil ? "" : " WHERE id=?"
-        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible,draft,starred,deadline FROM sessions\(filter) ORDER BY updated DESC")
+        let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible,draft,starred,deadline,deleted_at,delete_after,remaining_retention FROM sessions\(filter) ORDER BY updated DESC")
         if let id { bind(id.uuidString, 1, query) }
         defer { sqlite3_finalize(query) }
         var values: [SavedSession] = []
@@ -214,6 +234,9 @@ public final class TranscriptStore: @unchecked Sendable {
             }
             value.starred = sqlite3_column_int(query, 10) != 0
             if sqlite3_column_type(query, 11) != SQLITE_NULL { value.expiry = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 11)) }
+            if sqlite3_column_type(query, 12) != SQLITE_NULL { value.deletedAt = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 12)) }
+            if sqlite3_column_type(query, 13) != SQLITE_NULL { value.deleteAfter = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 13)) }
+            if sqlite3_column_type(query, 14) != SQLITE_NULL { value.remainingRetention = sqlite3_column_double(query, 14) }
             value.updated = Date(timeIntervalSinceReferenceDate: sqlite3_column_double(query, 5)); values.append(value)
         }
         return values
@@ -254,7 +277,7 @@ public final class TranscriptStore: @unchecked Sendable {
             try execute("INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE eligible=0")
             try execute("DELETE FROM sessions WHERE eligible=0")
             try execute("DELETE FROM session_stars WHERE id NOT IN (SELECT id FROM sessions)")
-            try execute("UPDATE sessions SET archived=1, deadline=CASE WHEN starred=0 THEN \(now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) ELSE NULL END WHERE eligible=1 AND (archived=0 OR id IN (SELECT id FROM active_sessions))")
+            try execute("UPDATE sessions SET archived=1, deadline=CASE WHEN starred=0 THEN \(now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) ELSE NULL END WHERE eligible=1 AND deleted_at IS NULL AND (archived=0 OR id IN (SELECT id FROM active_sessions))")
             try execute("DELETE FROM active_sessions")
             try fault(.beforeCommit)
             try execute("COMMIT")
@@ -265,6 +288,7 @@ public final class TranscriptStore: @unchecked Sendable {
     public func setStar(id: UUID, starred: Bool, requireArchive: Bool = false) throws {
         try execute("BEGIN IMMEDIATE")
         do {
+            try requireWritable(id: id)
             if requireArchive {
                 let check = try prepare("SELECT 1 FROM sessions WHERE id=? AND archived=1 AND eligible=1")
                 defer { sqlite3_finalize(check) }
@@ -287,7 +311,7 @@ public final class TranscriptStore: @unchecked Sendable {
         try execute("BEGIN IMMEDIATE")
         do {
             let value = try load(id: id)
-            guard value.archived, value.archiveEligible, value.starred || value.expiry.map({ $0 > now() }) != false else {
+            guard value.archived, value.archiveEligible, !value.isRecentlyDeleted, value.starred || value.expiry.map({ $0 > now() }) != false else {
                 throw StoreError(message: "The selected session has expired or is unavailable.")
             }
             let statement = try prepare("INSERT OR IGNORE INTO active_sessions VALUES(?)")
@@ -303,53 +327,140 @@ public final class TranscriptStore: @unchecked Sendable {
         bind(id.uuidString, 1, statement); try step(statement)
     }
     private var expiryEligibility: String {
-        "archived=1 AND eligible=1 AND starred=0 AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id)"
+        "archived=1 AND eligible=1 AND starred=0 AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id)"
+    }
+    private var recoveryEligibility: String {
+        "archived=1 AND eligible=1 AND starred=0 AND deleted_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id)"
+    }
+    private func isWritable(id: UUID) throws -> Bool {
+        let check = try prepare("SELECT 1 FROM removed_sessions WHERE id=? UNION ALL SELECT 1 FROM sessions WHERE id=? AND deleted_at IS NOT NULL")
+        defer { sqlite3_finalize(check) }
+        bind(id.uuidString, 1, check); bind(id.uuidString, 2, check)
+        let status = sqlite3_step(check)
+        if status == SQLITE_ROW { return false }
+        guard status == SQLITE_DONE else { throw error() }
+        return true
+    }
+    private func requireWritable(id: UUID) throws {
+        guard try isWritable(id: id) else {
+            throw StoreError(message: "Restore this session from Recently deleted before changing it, if it is still available.")
+        }
+    }
+    private func transaction<T>(_ body: () throws -> T) throws -> T {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            let result = try body()
+            try fault(.beforeCommit); try execute("COMMIT")
+            try? reconcile()
+            return result
+        } catch { try? execute("ROLLBACK"); throw error }
     }
     public func nextExpiry() throws -> Date? {
-        let statement = try prepare("SELECT MIN(deadline) FROM sessions WHERE \(expiryEligibility)")
+        let statement = try prepare("SELECT MIN(due) FROM (SELECT deadline AS due FROM sessions WHERE \(expiryEligibility) UNION ALL SELECT delete_after AS due FROM sessions WHERE \(recoveryEligibility))")
         defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_ROW else { throw error() }
         return sqlite3_column_type(statement, 0) == SQLITE_NULL ? nil : Date(timeIntervalSinceReferenceDate: sqlite3_column_double(statement, 0))
     }
     @discardableResult public func expireArchives() throws -> Int {
-        guard let deadline = try nextExpiry(), deadline <= now() else { return 0 }
-        return try remove(where: "\(expiryEligibility) AND deadline<=?", deadline: now())
+        let time = now()
+        guard let deadline = try nextExpiry(), deadline <= time else { return 0 }
+        return try transaction {
+            try removeRows(where: "(\(expiryEligibility) AND deadline<=?1) OR (\(recoveryEligibility) AND delete_after<=?1)", deadline: time)
+        }
     }
     public func deleteArchive(id: UUID) throws {
-        let count = try remove(where: "id=? AND \(expiryEligibility)", id: id)
-        guard count > 0 else { throw StoreError(message: "The session is protected or no longer available.") }
+        try transaction {
+            guard let value = try read(includeSnapshots: false, id: id).first else {
+                throw StoreError(message: "The selected session is no longer available.")
+            }
+            guard value.archived, value.archiveEligible, !value.starred, !value.isRecentlyDeleted else {
+                throw StoreError(message: "The session is protected or no longer available.")
+            }
+            let time = now()
+            if value.expiry.map({ $0 <= time }) == true {
+                guard try removeRows(where: "id=? AND \(expiryEligibility)", id: id) > 0 else {
+                    throw StoreError(message: "The session is currently open.")
+                }
+            } else {
+                guard try moveToRecovery(where: "id=?3 AND \(expiryEligibility)", time: time, id: id) > 0 else {
+                    throw StoreError(message: "The session is protected or no longer available.")
+                }
+            }
+        }
+    }
+    /// Capture each remaining duration and one common action time without rewriting snapshots.
+    private func moveToRecovery(where predicate: String, time: Date, id: UUID? = nil) throws -> Int {
+        let statement = try prepare("UPDATE sessions SET deleted_at=?1, delete_after=?2, remaining_retention=MAX(0,deadline-?1), deadline=NULL WHERE \(predicate) AND deadline>?1")
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_double(statement, 1, time.timeIntervalSinceReferenceDate)
+        sqlite3_bind_double(statement, 2, (time + Self.recoveryWindow).timeIntervalSinceReferenceDate)
+        if let id { bind(id.uuidString, 3, statement) }
+        try step(statement)
+        return Int(sqlite3_changes(db))
+    }
+    public func restoreArchive(id: UUID) throws {
+        let restored = try transaction {
+            let time = now()
+            guard let value = try read(includeSnapshots: false, id: id).first else {
+                throw StoreError(message: "The selected recovery item is no longer available.")
+            }
+            guard value.isRecentlyDeleted, let due = value.deleteAfter else {
+                throw StoreError(message: "The selected recovery item is no longer available.")
+            }
+            if due <= time {
+                _ = try removeRows(where: "id=? AND \(recoveryEligibility)", id: id)
+                return false
+            }
+            let statement = try prepare("UPDATE sessions SET deadline=?1+remaining_retention, deleted_at=NULL, delete_after=NULL, remaining_retention=NULL WHERE id=?2 AND \(recoveryEligibility)")
+            defer { sqlite3_finalize(statement) }
+            sqlite3_bind_double(statement, 1, time.timeIntervalSinceReferenceDate); bind(id.uuidString, 2, statement)
+            try step(statement)
+            return sqlite3_changes(db) > 0
+        }
+        guard restored else { throw StoreError(message: "The recovery window has ended; this session is no longer available.") }
+    }
+    public func purgeArchive(id: UUID) throws {
+        let count = try transaction { try removeRows(where: "id=? AND \(recoveryEligibility)", id: id) }
+        guard count > 0 else { throw StoreError(message: "The selected recovery item is no longer available.") }
+    }
+    public func purgeRecentlyDeleted() throws {
+        _ = try transaction { try removeRows(where: recoveryEligibility) }
+    }
+    public func deleteAllArchives(recoverable: Bool) throws {
+        try transaction {
+            let time = now()
+            _ = try removeRows(where: "\(expiryEligibility) AND deadline<=?", deadline: time)
+            if recoverable { _ = try moveToRecovery(where: expiryEligibility, time: time) }
+            else { _ = try removeRows(where: expiryEligibility) }
+        }
     }
     public func discardSession(id: UUID) throws {
         // The caller freezes input and drains queued saves before this transaction.
         // Active protection prevents archive actions, while explicit discard may end its own live session.
-        _ = try remove(where: "id=? AND starred=0", id: id, allowMissing: true)
+        try transaction {
+            let flag = try prepare("SELECT starred FROM session_stars WHERE id=? UNION ALL SELECT starred FROM sessions WHERE id=?")
+            defer { sqlite3_finalize(flag) }
+            bind(id.uuidString, 1, flag); bind(id.uuidString, 2, flag)
+            while sqlite3_step(flag) == SQLITE_ROW {
+                if sqlite3_column_int(flag, 0) != 0 { throw StoreError(message: "Unstar this session before discarding it.") }
+            }
+            _ = try removeRows(where: "id=? AND starred=0 AND deleted_at IS NULL", id: id)
+        }
     }
-    @discardableResult private func remove(where predicate: String, id: UUID? = nil,
-                                           deadline: Date? = nil, allowMissing: Bool = false) throws -> Int {
-        try execute("BEGIN IMMEDIATE")
+    /// Called only inside the transaction that validates the final deletion scope.
+    @discardableResult private func removeRows(where predicate: String, id: UUID? = nil, deadline: Date? = nil) throws -> Int {
         var count = 0
-        do {
-            if let id, allowMissing {
-                let flag = try prepare("SELECT starred FROM session_stars WHERE id=? UNION ALL SELECT starred FROM sessions WHERE id=?")
-                defer { sqlite3_finalize(flag) }
-                bind(id.uuidString, 1, flag); bind(id.uuidString, 2, flag)
-                while sqlite3_step(flag) == SQLITE_ROW {
-                    if sqlite3_column_int(flag, 0) != 0 { throw StoreError(message: "Unstar this session before discarding it.") }
-                }
-            }
-            for sql in ["INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE \(predicate)",
-                        "DELETE FROM session_stars WHERE id IN (SELECT id FROM sessions WHERE \(predicate))",
-                        "DELETE FROM sessions WHERE \(predicate)"] {
-                let statement = try prepare(sql)
-                defer { sqlite3_finalize(statement) }
-                if let id { bind(id.uuidString, 1, statement) }
-                if let deadline { sqlite3_bind_double(statement, 1, deadline.timeIntervalSinceReferenceDate) }
-                try step(statement)
-                count = Int(sqlite3_changes(db))
-            }
-            try fault(.beforeCommit); try execute("COMMIT")
-        } catch { try? execute("ROLLBACK"); throw error }
-        try? reconcile()
+        for sql in ["INSERT OR IGNORE INTO garbage SELECT file FROM sessions WHERE \(predicate)",
+                    "INSERT OR IGNORE INTO removed_sessions SELECT id FROM sessions WHERE \(predicate)",
+                    "DELETE FROM session_stars WHERE id IN (SELECT id FROM sessions WHERE \(predicate))",
+                    "DELETE FROM sessions WHERE \(predicate)"] {
+            let statement = try prepare(sql)
+            defer { sqlite3_finalize(statement) }
+            if let id { bind(id.uuidString, 1, statement) }
+            if let deadline { sqlite3_bind_double(statement, 1, deadline.timeIntervalSinceReferenceDate) }
+            try step(statement)
+            count = Int(sqlite3_changes(db))
+        }
         return count
     }
 

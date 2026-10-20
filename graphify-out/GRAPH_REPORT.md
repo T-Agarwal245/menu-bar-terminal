@@ -1,16 +1,16 @@
 # Graph Report - menu_bar_terminal  (2026-10-20)
 
 ## Corpus Check
-- 228 files · ~278,061 words
+- 232 files · ~283,609 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 4887 nodes · 11523 edges · 273 communities (243 shown, 30 thin omitted)
-- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 1142 edges (avg confidence: 0.82)
+- 4967 nodes · 11819 edges · 252 communities (227 shown, 25 thin omitted)
+- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 1205 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9f64c3ab`
+- Built from commit: `70c7952a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,22 +22,22 @@
 - ADDED Requirements
 - ADDED Requirements
 - Decisions
-- .implicitLineSegmentText
+- Bool
 - openspec-explore/SKILL.md
 - ADDED Requirements
 - .start
 - ADDED Requirements
 - .stop
-- ADDED Requirements
+- Requirement: Recoverable individual deletion
 - add-archive-deletion-recovery/design.md
 - Requirement: Conservative initial archive activation
 - Bool
 - add-history-search-and-export/design.md
 - SemanticPromptKind
-- Equatable
+- .scrollTo
 - RenderedSnapshot
 - PopupViewController
-- Terminal
+- .setMode
 - UnicodeUtil
 - ArraySlice
 - Requirement: Normal quit confirmation
@@ -63,12 +63,13 @@
 - TranscriptStore
 - String
 - ADDED Requirements
-- MetalRendererRecovery.swift
+- ActiveHyperlink
 - ADDED Requirements
 - ADDED Requirements
 - Requirement: Search and output access
-- TTImage
-- Bool
+- .lines
+- SearchService
+- Terminal
 - Decisions
 - ADDED Requirements
 - Decisions
@@ -79,12 +80,12 @@
 - PackageDescription
 - planning/README.md
 - TerminalAdapter
-- .getAttributes
+- CGFloat
 - Continuous terminal restoration proof
-- SavedSession
+- SearchEngine
 - 2026-10-16-create-menu-bar-popup/proposal.md
 - 2026-10-16-create-menu-bar-popup/tasks.md
-- MetalTrackedCommandBufferStatus
+- TextRange
 - CaretView
 - 2026-10-16-track-shell-jobs-and-ownership/tasks.md
 - TerminalSession
@@ -96,7 +97,7 @@
 - add-history-search-and-export/tasks.md
 - KittyFunctionalKey
 - .draw
-- draw
+- Int
 - Int
 - TerminalView
 - 2026-10-16-embed-interactive-terminal/proposal.md
@@ -106,20 +107,17 @@
 - TerminalView
 - CharData
 - CaretView
-- .resetFont
+- SearchLineCache
 - Buffer
 - MetalFrameCoordinator
 - Int
 - LocalProcess
-- MetalRendererStatus
 - CursorStyle
 - Position
 - TerminalView
 - TerminalProgressBarView
-- .stop
 - NSEvent
 - BoxDrawingRenderer.swift
-- uitiLog
 - Coordinator
 - TerminalBidi
 - Shaders.metal
@@ -129,34 +127,28 @@
 - BufferLine
 - 2026-10-20-add-stars-and-archive-expiry/proposal.md
 - CircularBufferLineList
-- CGFloat
-- ViewLineSegment
-- Int
+- NSColor
+- captureRecovery
 - KittyKeyboardEncoder
 - .queuePendingDisplay
 - HeadlessTerminal
-- .lines
+- .dispatchEsc
 - GlyphAtlas
-- .completeSwitch
+- OfflineSnapshotParser
 - EscapeSequenceParser
 - .switchArchive
 - LocalProcessTerminalView
 - EscapeSequences
 - WindowManipulationCommand
-- .handleHover
 - TerminalFindBarView
 - Topics
-- .requestMetalDisplay
+- Requirement: Durable session transcripts
 - TerminalView
 - SessionPersistence
 - .setNeedsDisplay
-- Bool
-- .drawTerminalContents
-- Bool
-- .fork
-- FailurePoint
+- .singleTap
 - ADDED Requirements
-- Foundation
+- CoreGraphics
 - Bidirectional Text (BiDi)
 - Customizing the Terminal
 - Topics
@@ -168,26 +160,25 @@
 - ADDED Requirements
 - ADDED Requirements
 - BlockElementRect
-- Int
+- renderCustomGlyphBitmap
 - Color
 - SixelDcsHandler
 - MetalError
-- ExtensionsTerminal.swift
+- Foundation
 - DoubleButton
-- Int
-- EditableDraft
+- .accessibilityAttributedDisplayText
 - Requirement: Consolidated deadlines and event-driven activity
 - Requirement: Application quit
-- KittyKeyEvent
+- KittyKey
 - TerminalDebugView
 - PendingKoreanResyllabificationResult
 - Decisions
 - 2026-10-17-prove-transcript-continuation/proposal.md
-- .canPerformAction
+- .selectNone
+- .button
 - Line
 - Requirements
 - Stars and archive expiry verification
-- History and session reopening
 - README.md
 - Decisions
 - Menu Bar Terminal
@@ -196,33 +187,30 @@
 - Requirement: Save before New session replacement
 - Topics
 - Headless Terminal Usage
-- .decode
+- ViewLineInfo
 - .textPresentationAdjusted
 - Decisions
 - Requirement: Explicit new session replacement
-- TextRange
+- TextSelectionRect
 - BellStyle
-- .pressesBegan
+- KittyKeyEvent
 - Getting Started with SwiftTerm
 - Requirement: Recent archive and in-place history navigation
-- .selectNone
+- SearchOptions
 - Connecting via SSH
 - 2026-10-19-persist-session-transcripts/design.md
 - .buildUI
-- Data
 - 2026-10-17-add-new-session-action/proposal.md
 - Requirement: Integrated popup action confirmations
 - Topics
 - Popup foundation verification
 - AppKit
-- ArchiveRetentionTests
 - Requirement: Save before New session replacement
-- NSColor
 - Requirement: Explicit new session replacement
-- .rearrange
+- Archive deletion recovery verification
 - MouseProtocolEncoding
 - TerminalConformance
-- Color
+- Event-driven transcript persistence
 - 2026-10-19-add-history-and-session-reopening/proposal.md
 - RenderLineMode
 - Requirement: Conservative initial archive activation
@@ -233,13 +221,9 @@
 - MetalBufferingMode
 - Search
 - DeadlineScheduler
-- .init
 - SemanticPrompt.swift
 - UnicodeWidthData
-- LocalProcess.swift
-- .metalRenderer
-- FunctionalEncoding
-- .startSelectionTimer
+- MetalRendererStatus
 - terminal-session-lifecycle Specification
 - Requirement: Quit preserves completed-command state
 - 2026-10-17-prove-transcript-continuation/tasks.md
@@ -249,16 +233,14 @@
 - .installRenderedSnapshot
 - .drawCursor
 - Requirement: Archive eligibility and exclusion of empty sessions
-- .handlePrint
+- .getCharacter
 - 2026-10-19-automate-idle-session-lifecycle/design.md
 - Requirement: Replace an explicitly exited session
 - automate-idle-session-lifecycle.md
-- AccessibilityService
 - Shell activity and quit verification
 - Requirement: Draft grace period and restoration
 - Requirement: Interrupted work and storage failures
 - 2026-10-19-persist-session-transcripts/tasks.md
-- .injectFailure
 - 2026-10-19-automate-idle-session-lifecycle/proposal.md
 - Requirement: Fresh-shell continuation
 - Requirement: Dismissal save failure choices
@@ -271,11 +253,10 @@
 - Requirement: Idle dismissal
 - Requirement: Bounded colored saved output
 - Requirement: Immediate archival on explicit session exit
-- Requirement: Output restoration does not restore runtime state
 - Requirement: Explicit exit overrides retention
-- TerminalImage
-- GlyphEntry
+- ShaperRun
 - 2026-10-19-automate-idle-session-lifecycle/tasks.md
+- Requirement: Recoverable fresh-shell startup failure
 - 2026-10-20-preserve-drafts-and-grace-period/tasks.md
 
 ## God Nodes (most connected - your core abstractions)
@@ -285,10 +266,10 @@
 4. `Buffer` - 143 edges
 5. `KittyFunctionalKey` - 130 edges
 6. `TerminalView` - 103 edges
-7. `TerminalAdapter` - 98 edges
+7. `TerminalAdapter` - 99 edges
 8. `.lines` - 90 edges
 9. `BufferLine` - 85 edges
-10. `Position` - 78 edges
+10. `TranscriptStore` - 82 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `MetalRecoverySignpost` --calls--> `OSLog`  [INFERRED]
@@ -305,15 +286,15 @@
 ## Import Cycles
 - None detected.
 
-## Communities (273 total, 30 thin omitted)
+## Communities (252 total, 25 thin omitted)
 
 ### Community 0 - "Shortcut"
 Cohesion: 0.08
-Nodes (26): EventHandlerRef, EventHotKeyRef, LocalizedError, OSType, TimeInterval, URL, UserDefaults, HotKeyRegistrar (+18 more)
+Nodes (28): EventHandlerRef, EventHotKeyRef, LocalizedError, OSType, deliverHotKeyEvent(), Sendable, TimeInterval, URL (+20 more)
 
 ### Community 2 - "CGRect"
-Cohesion: 0.16
-Nodes (6): UIImage, CellDimension, CGContext, CGRect, CGSize, NSCoder
+Cohesion: 0.11
+Nodes (10): UIFont, UIImage, FontSet, .defaultFont, CellDimension, CGContext, CGRect, CGSize (+2 more)
 
 ### Community 3 - "ADDED Requirements"
 Cohesion: 0.09
@@ -331,9 +312,9 @@ Nodes (13): ADDED Requirements, Purpose, Requirement: Expanded archive details, 
 Cohesion: 0.15
 Nodes (12): 1. Native application with isolated terminal adapter, 2. One session owner independent of visibility, 3. Scoped zsh integration and job ownership, 4. Transcript continuation without executing historical output, 5. Local storage and deadline scheduling, 6. Lightweight UI and status, Context, Decisions (+4 more)
 
-### Community 7 - ".implicitLineSegmentText"
-Cohesion: 0.18
-Nodes (8): .displayText, BufferKind, active, alt, normal, SemanticPromptOptions, .clickMode, Substring
+### Community 7 - "Bool"
+Cohesion: 0.07
+Nodes (8): NSValidatedUserInterfaceItem, NSRange, .empty, .isEmpty, Bool, MouseMovedFallbackWindowState, Any, Bool
 
 ### Community 8 - "openspec-explore/SKILL.md"
 Cohesion: 0.17
@@ -344,8 +325,8 @@ Cohesion: 0.17
 Nodes (11): ADDED Requirements, Purpose, Requirement: Durable session transcripts, Requirement: Fresh-shell continuation, Requirement: Last-command titles, Requirement: Search and output access, Scenario: Continue package maintenance, Scenario: Find a training result (+3 more)
 
 ### Community 10 - ".start"
-Cohesion: 0.18
-Nodes (5): NSApplication, NSImage, MainActor, Task, UUID
+Cohesion: 0.13
+Nodes (6): NSApplication, Bool, MainActor, Notification, Task, UUID
 
 ### Community 11 - "ADDED Requirements"
 Cohesion: 0.18
@@ -355,9 +336,9 @@ Nodes (10): ADDED Requirements, Purpose, Requirement: Bounded output handling, R
 Cohesion: 0.17
 Nodes (14): MainActor, UInt8, Clock, DraftLifecycleTests, Bool, StaticString, TimeInterval, UInt (+6 more)
 
-### Community 13 - "ADDED Requirements"
-Cohesion: 0.20
-Nodes (9): ADDED Requirements, Requirement: Bulk archive deletion, Requirement: Recently deleted section, Requirement: Recoverable individual deletion, Scenario: Collapsed recovery section, Scenario: Default bulk deletion, Scenario: Recoverable bulk deletion, Scenario: Recovery window (+1 more)
+### Community 13 - "Requirement: Recoverable individual deletion"
+Cohesion: 0.12
+Nodes (15): ADDED Requirements, Requirement: Bulk archive deletion, Requirement: Recently deleted section, Requirement: Recoverable individual deletion, Scenario: Bulk recovery option resets, Scenario: Collapsed recovery section, Scenario: Default bulk deletion, Scenario: Delete all recovery entries only (+7 more)
 
 ### Community 14 - "add-archive-deletion-recovery/design.md"
 Cohesion: 0.22
@@ -368,40 +349,36 @@ Cohesion: 0.08
 Nodes (25): ADDED Requirements, MODIFIED Requirements, Requirement: Conservative draft retention before capture, Requirement: Conservative initial archive activation, Requirement: Draft grace period and restoration, Requirement: Explicit exit overrides retention, Scenario: Archive a fresh draft-only session, Scenario: Confirm archive switching with a draft (+17 more)
 
 ### Community 16 - "Bool"
-Cohesion: 0.06
-Nodes (21): line, GhosttyImplicitCellRef, GhosttyImplicitLineMap, LinkLookupLocation, buffer, screen, LinkLookupMode, explicitAndImplicit (+13 more)
+Cohesion: 0.08
+Nodes (18): GhosttyImplicitCellRef, GhosttyImplicitLineMap, LinkLookupLocation, buffer, screen, LinkLookupMode, explicitAndImplicit, explicitOnly (+10 more)
 
 ### Community 17 - "add-history-search-and-export/design.md"
 Cohesion: 0.22
 Nodes (8): 1. Use SQLite full-text search over text extracted at save events and paginated metadata/results, 2. Add archive details as a route with the same outer popup dimensions, showing countdown only there and indefinite retention for stars, 3. Copy and export only the retained output, Context, Decisions, Goals / Non-Goals, Migration Plan, Risks / Trade-offs
 
 ### Community 18 - "SemanticPromptKind"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (25): CustomStringConvertible, .semanticContent, SemanticContentCode, .content, input, none, output, promptContinuation (+17 more)
 
-### Community 19 - "Equatable"
-Cohesion: 0.12
-Nodes (21): Equatable, Sendable, CommandRecord, ShellActivity, idle, running, starting, uncertain (+13 more)
-
 ### Community 20 - "RenderedSnapshot"
-Cohesion: 0.09
-Nodes (25): Codable, Self, checkTranscript(), measureTranscript(), Int, Envelope, OfflineSnapshotParser, RenderedSnapshot (+17 more)
+Cohesion: 0.07
+Nodes (33): Codable, Equatable, Self, Sendable, Envelope, RenderedSnapshot, .retainedText, .text (+25 more)
 
 ### Community 21 - "PopupViewController"
-Cohesion: 0.08
-Nodes (23): NSButton, NSMenu, NSMenuDelegate, NSMenuItem, NSStackView, NSTextField, NSViewController, HistoryMetadataField (+15 more)
+Cohesion: 0.06
+Nodes (27): NSButton, NSMenu, NSMenuDelegate, NSMenuItem, NSStackView, NSTextField, NSViewController, HistoryMetadataField (+19 more)
 
-### Community 22 - "Terminal"
-Cohesion: 0.05
-Nodes (24): .renderedSnapshotCursorRow, .renderedSnapshotRowCount, BidiStateProperty, autodetectDirection, boxMirroring, fallbackDirection, supportMode, KeyboardModeState (+16 more)
+### Community 22 - ".setMode"
+Cohesion: 0.08
+Nodes (8): BidiStateProperty, autodetectDirection, boxMirroring, fallbackDirection, supportMode, KeyboardModeState, Set, Void
 
 ### Community 23 - "UnicodeUtil"
-Cohesion: 0.28
+Cohesion: 0.26
 Nodes (8): LH, Bool, Int, Int8, UInt32, UInt8, UnicodeScalar, UnicodeUtil
 
 ### Community 24 - "ArraySlice"
-Cohesion: 0.05
-Nodes (17): UInt8, ArraySlice, DECRQSS, ProgressReport, ProgressReportState, error, indeterminate, pause (+9 more)
+Cohesion: 0.08
+Nodes (10): ArraySlice, DECRQSS, ProgressReport, ProgressReportState, error, indeterminate, pause, set (+2 more)
 
 ### Community 25 - "Requirement: Normal quit confirmation"
 Cohesion: 0.12
@@ -428,8 +405,8 @@ Cohesion: 0.10
 Nodes (20): archive-retention Specification, Purpose, Requirement: Existing archive migration grace, Requirement: Immediate activation expiry protection, Requirement: Retryable deletion cleanup, Requirement: Seven-day archive expiry, Requirement: Star and unstar deadline reset, Requirement: Star survives queued saves (+12 more)
 
 ### Community 31 - "MetalTerminalRenderer.swift"
-Cohesion: 0.17
-Nodes (33): Float, KeyPath, MTLRenderCommandEncoder, MTLRenderPipelineState, SIMD2, SIMD4, buildCursorDrawData(), ClipRect (+25 more)
+Cohesion: 0.14
+Nodes (42): Float, KeyPath, MTLRenderCommandEncoder, MTLRenderPipelineState, SIMD2, SIMD4, buildCursorDrawData(), buildDrawData() (+34 more)
 
 ### Community 32 - "Requirements"
 Cohesion: 0.05
@@ -484,20 +461,20 @@ Cohesion: 0.17
 Nodes (11): ADDED Requirements, Purpose, Requirement: Interactive terminal input and resize, Requirement: Replace an explicitly exited session, Requirement: User zsh configuration, Scenario: Exit a nested shell, Scenario: Exit the session shell, Scenario: Interact across dismissal (+3 more)
 
 ### Community 45 - "TranscriptStore"
-Cohesion: 0.22
-Nodes (9): OpaquePointer, StoreError, .errorDescription, Date, Int, TimeInterval, URL, TranscriptStore (+1 more)
+Cohesion: 0.08
+Nodes (29): OpaquePointer, Date, FailurePoint, afterFile, beforeCommit, beforeFile, cleanup, diskFull (+21 more)
 
 ### Community 46 - "String"
-Cohesion: 0.09
-Nodes (14): CharSets, UInt8, Bool, Int, Substring, String, .textInputUTF16Count, Int (+6 more)
+Cohesion: 0.10
+Nodes (13): CharSets, UInt8, Bool, Int, String, .textInputUTF16Count, Int, Range (+5 more)
 
 ### Community 47 - "ADDED Requirements"
 Cohesion: 0.10
 Nodes (19): ADDED Requirements, Purpose, Requirement: Existing archive migration grace, Requirement: Immediate activation expiry protection, Requirement: Retryable deletion cleanup, Requirement: Seven-day archive expiry, Requirement: Star and unstar deadline reset, Requirement: Star survives queued saves (+11 more)
 
-### Community 48 - "MetalRendererRecovery.swift"
-Cohesion: 0.23
-Nodes (13): AnyObject, DispatchMetalRecoveryScheduler, DispatchMetalRecoveryTask, MetalRecoveryClock, MetalRecoveryScheduledTask, MetalRecoveryScheduler, Notification.Name, Bool (+5 more)
+### Community 48 - "ActiveHyperlink"
+Cohesion: 0.25
+Nodes (5): TerminalView, ActiveHyperlink, pending, resolved, unavailable
 
 ### Community 49 - "ADDED Requirements"
 Cohesion: 0.50
@@ -511,9 +488,17 @@ Nodes (3): ADDED Requirements, Requirement: Bounded output handling, Scenario: V
 Cohesion: 0.40
 Nodes (4): ADDED Requirements, Requirement: Search and output access, Scenario: Discarded and replaced output, Scenario: Find a training result
 
-### Community 52 - "TTImage"
-Cohesion: 0.19
-Nodes (8): CGImage, AppleImage, Data, UInt32, ImageCell, Int, TTImage, CGSize
+### Community 52 - ".lines"
+Cohesion: 0.10
+Nodes (4): .lines, line, SemanticGroupGeometry, UInt16
+
+### Community 53 - "SearchService"
+Cohesion: 0.27
+Nodes (5): SearchResult, SearchSelection, Constants, SearchService, Int
+
+### Community 54 - "Terminal"
+Cohesion: 0.05
+Nodes (25): UInt8, .renderedSnapshotCursorRow, .renderedSnapshotRowCount, Color, Data, DispatchWorkItem, TimeInterval, Terminal (+17 more)
 
 ### Community 55 - "Decisions"
 Cohesion: 0.18
@@ -528,7 +513,7 @@ Cohesion: 0.18
 Nodes (10): 1. Pin SwiftTerm behind a terminal adapter and use a native PTY backend, 2. Launch interactive zsh using an app-scoped startup shim that preserves normal startup order and ZDOTDIR without editing user files, 3. Retain sessions conservatively on dismissal at this stage; automatic archive/disposal awaits storage and reliable job tracking, 4. Separate dismissal from terminal input and shell exit, 5. Route standard clipboard actions through the responder chain, Context, Decisions, Goals / Non-Goals (+2 more)
 
 ### Community 58 - "AppController"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (42): NSApplicationDelegate, NSObject, NSPopoverDelegate, NSRunningApplication, NSStatusItem, approveDraftSwitch(), checkDrafts(), DraftCheckClock (+34 more)
 
 ### Community 59 - "ADDED Requirements"
@@ -541,35 +526,35 @@ Nodes (12): Capabilities, Impact, Modified Capabilities, New Capabilities, What 
 
 ### Community 69 - "TerminalAdapter"
 Cohesion: 0.05
-Nodes (25): DismissalChoice, discard, keepIdle, stableSave, DismissalPhase, closed, closing, ready (+17 more)
+Nodes (27): DismissalChoice, discard, keepIdle, stableSave, DismissalPhase, closed, closing, ready (+19 more)
 
-### Community 70 - ".getAttributes"
-Cohesion: 0.25
-Nodes (7): NSUnderlineStyle, cachedCTLine(), Any, CTLine, NSAttributedString, TTColor, .effectiveNativeForegroundColor
+### Community 70 - "CGFloat"
+Cohesion: 0.19
+Nodes (6): FontSet, .defaultFont, CGFloat, NSCoder, NSFont, NSTextField
 
 ### Community 71 - "Continuous terminal restoration proof"
 Cohesion: 0.22
 Nodes (8): Acceptance evidence, Adapter and snapshot boundary, Continuous terminal restoration proof, Dependency patch, Final verification before archival, Integration and follow-up, Resource measurements, Result and reproduction
 
-### Community 72 - "SavedSession"
-Cohesion: 0.40
-Nodes (5): SavedSession, Bool, Data, Int32, UUID
+### Community 72 - "SearchEngine"
+Cohesion: 0.28
+Nodes (7): NSRegularExpression, SearchEngine, SearchPosition, Bool, Character, Int, Set
 
 ### Community 73 - "2026-10-16-create-menu-bar-popup/proposal.md"
 Cohesion: 0.25
 Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilities, New Capabilities, What Changes, Why
 
-### Community 75 - "MetalTrackedCommandBufferStatus"
-Cohesion: 0.20
-Nodes (9): MTLCommandBufferStatus, MetalTrackedCommandBufferStatus, committed, completed, enqueued, error, .isTerminal, notEnqueued (+1 more)
+### Community 75 - "TextRange"
+Cohesion: 0.15
+Nodes (14): UITextPosition, UITextRange, Bool, Substring, .beginningOfDocument, .endOfDocument, TextPosition, .description (+6 more)
 
 ### Community 76 - "CaretView"
 Cohesion: 0.14
 Nodes (16): CALayerDelegate, CaretView, .caretColor, .caretTextColor, .focused, .style, .tracksFocus, Bool (+8 more)
 
 ### Community 78 - "TerminalSession"
-Cohesion: 0.11
-Nodes (18): DispatchSourceRead, DispatchSourceWrite, Bool, CheckedContinuation, Data, DispatchSourceProcess, Error, Int (+10 more)
+Cohesion: 0.08
+Nodes (30): DispatchSourceRead, DispatchSourceWrite, Duration, Bool, CheckedContinuation, Data, DispatchSourceProcess, DispatchWorkItem (+22 more)
 
 ### Community 81 - "PTYSupport.c"
 Cohesion: 0.44
@@ -587,17 +572,17 @@ Nodes (112): KittyFunctionalKey, backspace, capsLock, delete, down, end, enter, 
 Cohesion: 0.19
 Nodes (15): CGPath, Direction, left, right, Glyph, PowerlineRenderer, Shape, rounded (+7 more)
 
-### Community 87 - "draw"
-Cohesion: 0.16
-Nodes (14): MTLBuffer, BufferPool, draw(), init(), makeBuffer(), makeStaticBuffer(), mtkView(), recordPresentedFrame() (+6 more)
+### Community 87 - "Int"
+Cohesion: 0.15
+Nodes (15): MTLBuffer, BufferPool, CacheSignature, init(), KittyCacheStamp, makeBuffer(), makeStaticBuffer(), Double (+7 more)
 
 ### Community 89 - "Int"
-Cohesion: 0.07
-Nodes (25): Compression, Glibc, ImageIO, Musl, KittyGraphicsControl, KittyGraphicsImage, KittyGraphicsPayload, png (+17 more)
+Cohesion: 0.06
+Nodes (28): Compression, Glibc, ImageIO, Musl, KittyGraphicsControl, KittyGraphicsImage, KittyGraphicsPayload, png (+20 more)
 
 ### Community 90 - "TerminalView"
-Cohesion: 0.04
-Nodes (36): FileManager, NSTextInputClient, NSTrackingArea, NSUserInterfaceValidations, TerminalViewDelegate, .caretViewTracksFocus, CaretView, CellDimension (+28 more)
+Cohesion: 0.03
+Nodes (41): FileManager, NSRangePointer, NSScroller, NSTextInputClient, NSTrackingArea, NSUserInterfaceValidations, TerminalViewDelegate, .caretViewTracksFocus (+33 more)
 
 ### Community 91 - "2026-10-16-embed-interactive-terminal/proposal.md"
 Cohesion: 0.25
@@ -617,91 +602,79 @@ Nodes (12): ADDED Requirements, Requirement: Event-driven durable session storag
 
 ### Community 95 - "TerminalView"
 Cohesion: 0.03
-Nodes (51): CADisplayLink, UIAccessibilityReadingContent, UIKeyboardAppearance, UIKeyboardType, UIKeyInput, UIPointerInteractionDelegate, UIReturnKeyType, UIScrollView (+43 more)
+Nodes (55): CADisplayLink, escaping, UIAccessibilityReadingContent, UIKeyboardAppearance, UIKeyboardType, UIKeyInput, UIPointerInteractionDelegate, UIReturnKeyType (+47 more)
 
 ### Community 96 - "CharData"
 Cohesion: 0.07
-Nodes (25): Attribute, CharacterStyle, CharData, .debugDescription, .hasPayload, .isSimpleRune, Any, Bool (+17 more)
+Nodes (25): UInt8, Attribute, CharacterStyle, CharData, .debugDescription, .hasPayload, .isSimpleRune, Color (+17 more)
 
 ### Community 97 - "CaretView"
 Cohesion: 0.13
 Nodes (15): UIView, UIWindow, CaretView, .caretColor, .caretTextColor, .style, .tracksFocus, Bool (+7 more)
 
-### Community 98 - ".resetFont"
-Cohesion: 0.20
-Nodes (3): CellDimension, .lineSpacing, .font
+### Community 98 - "SearchLineCache"
+Cohesion: 0.23
+Nodes (5): LineCacheEntry, Constants, SearchLineCache, Int, TimeInterval
 
 ### Community 99 - "Buffer"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (23): Buffer, .activeSemanticPromptOrigin, .cols, .hasAnyImages, .hasSemanticPromptGroup, .isCursorInViewPort, .isReflowEnabled, .marginLeft (+15 more)
 
 ### Community 100 - "MetalFrameCoordinator"
-Cohesion: 0.20
-Nodes (8): ActiveFrame, CommandBufferProbe, MetalFrameCoordinator, .hasPendingRedraw, .isIdle, .isInvalidated, MTLCommandBuffer, Token
+Cohesion: 0.06
+Nodes (47): AnyObject, Metal, MTLCommandBufferStatus, Action, fallBackToCoreGraphics, replaceMetal, ActiveFrame, CommandBufferProbe (+39 more)
 
 ### Community 101 - "Int"
-Cohesion: 0.06
-Nodes (6): collect, remove, cstring, Int, UInt64, Void
+Cohesion: 0.07
+Nodes (5): collect, remove, cstring, Int, UnicodeScalar
 
 ### Community 102 - "LocalProcess"
-Cohesion: 0.14
-Nodes (15): DispatchData, DispatchIO, LocalProcess, LocalProcessDelegate, Bool, DispatchQueue, DispatchSourceProcess, Error (+7 more)
-
-### Community 103 - "MetalRendererStatus"
-Cohesion: 0.27
-Nodes (9): MetalRendererStatus, State, disabled, fellBackToCoreGraphics, healthy, recovering, waitingForFirstFrame, Date (+1 more)
+Cohesion: 0.07
+Nodes (27): CChar, Dispatch, DispatchData, DispatchIO, Subprocess, System, UnsafeMutablePointer, LocalProcess (+19 more)
 
 ### Community 104 - "CursorStyle"
 Cohesion: 0.10
 Nodes (19): Ansi256PaletteStrategy, base16Lab, base16LabHarmonious, xterm, CursorStyle, blinkBar, blinkBlock, blinkUnderline (+11 more)
 
 ### Community 105 - "Position"
-Cohesion: 0.09
-Nodes (22): CustomDebugStringConvertible, Timer, compareResult, after, before, equal, Position, .debugDescription (+14 more)
+Cohesion: 0.08
+Nodes (22): ClosedRange, Int, compareResult, after, before, equal, Position, .debugDescription (+14 more)
 
 ### Community 106 - "TerminalView"
 Cohesion: 0.09
-Nodes (19): ComparisonResult, UITextInput, UITextLayoutDirection, UITextStorageDirection, Any, Bool, CGPoint, CGRect (+11 more)
+Nodes (21): ComparisonResult, UIDictationPhrase, UITextInput, UITextLayoutDirection, UITextStorageDirection, Any, Bool, CGPoint (+13 more)
 
 ### Community 107 - "TerminalProgressBarView"
-Cohesion: 0.15
+Cohesion: 0.12
 Nodes (11): CFTimeInterval, ProgressBarBaseView, ProgressBarColor, QuartzCore, Bool, CGFloat, CGRect, NSCoder (+3 more)
 
-### Community 108 - ".stop"
-Cohesion: 0.19
-Nodes (11): Duration, ShellActivityTests, Bool, StaticString, UInt, URL, Bool, StaticString (+3 more)
-
 ### Community 109 - "NSEvent"
-Cohesion: 0.09
-Nodes (7): PendingKittyKeyEvent, CGPoint, DispatchWorkItem, NSEvent, Selector, UInt16, UnicodeScalar
+Cohesion: 0.13
+Nodes (6): PendingKittyKeyEvent, CGPoint, DispatchWorkItem, NSEvent, Selector, UnicodeScalar
 
 ### Community 110 - "BoxDrawingRenderer.swift"
 Cohesion: 0.14
 Nodes (38): addClamped(), arc(), BoxDrawingCanvas, BoxDrawingRenderer, BoxDrawingRenderItem, Corner, bl, br (+30 more)
 
-### Community 111 - "uitiLog"
-Cohesion: 0.26
-Nodes (4): UIDictationPhrase, .markedTextRange, .selectedTextRange, uitiLog()
-
 ### Community 112 - "Coordinator"
-Cohesion: 0.09
-Nodes (21): Context, PreviewProvider, SwiftUI, UIViewRepresentable, Coordinator, PreviewTerminal, .body, PreviewTerminal_Previews (+13 more)
+Cohesion: 0.10
+Nodes (20): Context, PreviewProvider, UIViewRepresentable, Coordinator, PreviewTerminal, .body, PreviewTerminal_Previews, .previews (+12 more)
 
 ### Community 113 - "TerminalBidi"
 Cohesion: 0.07
-Nodes (50): CTTypesetter, Hashable, Hasher, unichar, ClosedRange, UInt32, UInt32, BidiCell (+42 more)
+Nodes (51): CTTypesetter, Hashable, Hasher, unichar, ClosedRange, UInt32, UInt32, BidiCell (+43 more)
 
 ### Community 114 - "Shaders.metal"
 Cohesion: 0.10
 Nodes (38): constant, device, float2, float4, fragment, sampler, texture2d, ColorCell (+30 more)
 
 ### Community 115 - "TerminalAccessory"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (20): UIButton, UIInputView, UIInputViewAudioFeedback, BackgroundSelectedButton, .isSelected, Bool, CGRect, Never (+12 more)
 
 ### Community 116 - "CGFloat"
-Cohesion: 0.11
-Nodes (7): UIFont, FontSet, .defaultFont, CGFloat, .contentOffset, .contentOffsetTolerance, .font
+Cohesion: 0.10
+Nodes (9): UIAccessibilityScrollDirection, UIHoverGestureRecognizer, UIKeyModifierFlags, UIPointerInteraction, UIPointerRegion, UIPointerRegionRequest, CGFloat, CGPoint (+1 more)
 
 ### Community 117 - "CC"
 Cohesion: 0.06
@@ -709,7 +682,7 @@ Nodes (36): CC, .APC, .BPH, .CCH, .CSI, .DCS, .EPA, .ESA (+28 more)
 
 ### Community 118 - "BufferLine"
 Cohesion: 0.11
-Nodes (16): UnsafeMutableBufferPointer, BufferLine, .bidiState, .count, .debugDescription, .images, .isWrapped, .renderMode (+8 more)
+Nodes (17): UnsafeMutableBufferPointer, BufferLine, .bidiState, .count, .debugDescription, .images, .isWrapped, .renderMode (+9 more)
 
 ### Community 119 - "2026-10-20-add-stars-and-archive-expiry/proposal.md"
 Cohesion: 0.25
@@ -719,49 +692,45 @@ Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilit
 Cohesion: 0.11
 Nodes (15): ArgumentError, invalidArgument, CircularBufferLineList, .count, .isEmpty, .isFull, .maxLength, CircularList (+7 more)
 
-### Community 121 - "CGFloat"
-Cohesion: 0.10
-Nodes (13): NSTextView, DictationOverlayTextView, .overlayBackgroundColor, FontSet, .defaultFont, CGContext, CGFloat, CGRect (+5 more)
+### Community 121 - "NSColor"
+Cohesion: 0.06
+Nodes (26): NSImage, NSTextView, .native, .nsColor, ImageCell, Int, TTImage, UnderlineStyle (+18 more)
 
-### Community 122 - "ViewLineSegment"
-Cohesion: 0.32
-Nodes (7): ViewLineSegment, .columnSpan, buildShapedSegments(), ShapedRun, ShapedSegment, Any, NSAttributedString
-
-### Community 123 - "Int"
-Cohesion: 0.09
-Nodes (12): Double, Int, Range, ViewLineInfo, ViewLineSegmentBuilder, .isEmpty, BlockElementRenderItem, Int (+4 more)
+### Community 122 - "captureRecovery"
+Cohesion: 0.25
+Nodes (5): captureRecovery(), NSAttributedString, NSBezierPath, Bool, CGPoint
 
 ### Community 124 - "KittyKeyboardEncoder"
-Cohesion: 0.27
-Nodes (5): KittyKeyboardEncoder, Bool, Character, Int, UInt8
+Cohesion: 0.19
+Nodes (10): FunctionalEncoding, csiLetter, csiTilde, csiU, KittyKeyboardEncoder, Bool, Character, Int (+2 more)
 
 ### Community 125 - ".queuePendingDisplay"
-Cohesion: 0.24
+Cohesion: 0.17
 Nodes (12): .antiAliasCustomBlockGlyphs, .bidiHostPolicy, .customBlockGlyphs, .linkHighlightMode, .selectedTextBackgroundColor, .selectedTextForegroundColor, .antiAliasCustomBlockGlyphs, .bidiHostPolicy (+4 more)
 
 ### Community 126 - "HeadlessTerminal"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (6): HeadlessTerminal, DispatchQueue, Int, Int32, UInt8, winsize
 
 ### Community 128 - "GlyphAtlas"
 Cohesion: 0.12
-Nodes (21): Metal, MTLPixelFormat, os, CGGlyph, CTFont, AtlasRegion, GlyphAtlas, GlyphAtlasFormat (+13 more)
+Nodes (21): MTLPixelFormat, CoreTextGlyphRasterizer, Bool, CGGlyph, CTFont, AtlasRegion, GlyphAtlas, GlyphAtlasFormat (+13 more)
 
-### Community 129 - ".completeSwitch"
-Cohesion: 0.15
-Nodes (6): abruptPersistenceFixture(), Bool, URL, Bool, UUID, DispatchWorkItem
+### Community 129 - "OfflineSnapshotParser"
+Cohesion: 0.13
+Nodes (11): abruptPersistenceFixture(), Bool, URL, checkTranscript(), measureTranscript(), residentBytes(), Int, UInt64 (+3 more)
 
 ### Community 130 - "EscapeSequenceParser"
 Cohesion: 0.05
-Nodes (49): ApcHandlerFallback, CsiHandlerFallback, DscHandlerFallback, EscHandlerFallback, ExecuteHandler, OscHandler, OscHandlerFallback, PrintHandler (+41 more)
+Nodes (49): ApcHandlerFallback, CsiHandlerFallback, DscHandlerFallback, EscHandlerFallback, ExecuteHandler, os, OscHandler, OscHandlerFallback (+41 more)
 
 ### Community 131 - ".switchArchive"
-Cohesion: 0.22
+Cohesion: 0.24
 Nodes (8): Clock, RetentionLifecycleTests, Bool, Date, StaticString, TimeInterval, UInt, URL
 
 ### Community 132 - "LocalProcessTerminalView"
-Cohesion: 0.13
-Nodes (9): TerminalView, LocalProcessTerminalView, LocalProcessTerminalViewDelegate, Data, Double, Int, Int32, UInt8 (+1 more)
+Cohesion: 0.12
+Nodes (10): TerminalView, LocalProcessTerminalView, CGRect, Data, Double, Int, NSCoder, NSFont (+2 more)
 
 ### Community 133 - "EscapeSequences"
 Cohesion: 0.20
@@ -771,61 +740,37 @@ Nodes (3): EscapeSequences, AnyObject, UInt8
 Cohesion: 0.07
 Nodes (28): WindowManipulationCommand, bringToFront, deiconifyWindow, iconifyWindow, maximizeWindow, maximizeWindowHorizontally, maximizeWindowVertically, moveWindowTo (+20 more)
 
-### Community 135 - ".handleHover"
-Cohesion: 0.33
-Nodes (4): UIHoverGestureRecognizer, UIPointerInteraction, UIPointerRegion, UIPointerRegionRequest
-
 ### Community 136 - "TerminalFindBarView"
-Cohesion: 0.05
-Nodes (35): LineCacheEntry, NSControl, NSRegularExpression, NSSearchFieldDelegate, NSVisualEffectView, Bool, Notification, NSButton (+27 more)
+Cohesion: 0.10
+Nodes (13): NSControl, NSSearchFieldDelegate, NSVisualEffectView, Bool, Notification, NSButton, NSCoder, NSRect (+5 more)
 
 ### Community 137 - "Topics"
 Cohesion: 0.08
 Nodes (25): Bidirectional Text, Buffer Access, CharData Factories, Colors, Configuration, Creating a Terminal, Cursor, Display Updates (+17 more)
 
-### Community 138 - ".requestMetalDisplay"
-Cohesion: 0.12
-Nodes (4): NSScroller, .isHidden, NSSize, .metalScaleFactorOverride
-
 ### Community 139 - "TerminalView"
-Cohesion: 0.09
-Nodes (12): UInt64, UInt8, TerminalView, .canScroll, .caretFrame, .effectiveCaretColor, .effectiveCaretTextColor, .effectiveNativeBackgroundColor (+4 more)
+Cohesion: 0.04
+Nodes (56): CGImage, CTRun, NSDictionary, NSUnderlineStyle, TTFont, TTRect, AppleImage, cachedCGColor() (+48 more)
 
 ### Community 140 - "SessionPersistence"
-Cohesion: 0.12
-Nodes (12): Capture, SessionPersistence, .hasUnsavedOutput, StoreWorker, Bool, CheckedContinuation, Date, Error (+4 more)
+Cohesion: 0.10
+Nodes (16): Capture, HistoryContents, SessionPersistence, .hasUnsavedOutput, StoreWorker, Bool, CheckedContinuation, Date (+8 more)
 
 ### Community 141 - ".setNeedsDisplay"
-Cohesion: 0.17
-Nodes (8): MetalRecoverySignpost, OSSignpostID, Date, Error, MetalTerminalRenderer, MTKView, MTLDevice, TimeInterval
+Cohesion: 0.19
+Nodes (4): Error, MetalTerminalRenderer, MTKView, MTLDevice
 
-### Community 142 - "Bool"
-Cohesion: 0.07
-Nodes (10): NSRangePointer, NSValidatedUserInterfaceItem, NSRange, .empty, .isEmpty, Bool, MouseMovedFallbackWindowState, Any (+2 more)
-
-### Community 143 - ".drawTerminalContents"
-Cohesion: 0.16
-Nodes (14): TTRect, cachedCGColor(), GlyphSlotFit, .isIdentity, CGColor, CGContext, CGFloat, CGGlyph (+6 more)
-
-### Community 144 - "Bool"
-Cohesion: 0.13
-Nodes (8): UIAccessibilityScrollDirection, UIGestureRecognizer, UIKeyModifierFlags, UILongPressGestureRecognizer, Bool, CGPoint, UIPanGestureRecognizer, UITapGestureRecognizer
-
-### Community 145 - ".fork"
-Cohesion: 0.22
-Nodes (8): CChar, UnsafeMutablePointer, CStringArray, PseudoTerminalHelpers, Int, Int32, pid_t, winsize
-
-### Community 146 - "FailurePoint"
-Cohesion: 0.33
-Nodes (6): FailurePoint, afterFile, beforeCommit, beforeFile, cleanup, diskFull
+### Community 144 - ".singleTap"
+Cohesion: 0.20
+Nodes (4): UIGestureRecognizer, UILongPressGestureRecognizer, UIPanGestureRecognizer, UITapGestureRecognizer
 
 ### Community 147 - "ADDED Requirements"
 Cohesion: 0.29
 Nodes (6): ADDED Requirements, Requirement: History Star controls and ordering, Requirement: Terminal layout and session controls, Scenario: Inspect controls after reopening, Scenario: Star an item in History, Scenario: Unstar and rearchive
 
-### Community 148 - "Foundation"
-Cohesion: 0.11
-Nodes (10): Carbon.HIToolbox, CoreGraphics, CoreText, Foundation, MetalKit, os.log, UIKit, CoreTextGlyphRasterizer (+2 more)
+### Community 148 - "CoreGraphics"
+Cohesion: 0.19
+Nodes (7): Carbon.HIToolbox, CoreGraphics, CoreText, MetalKit, os.log, SwiftUI, Notification.Name
 
 ### Community 149 - "Bidirectional Text (BiDi)"
 Cohesion: 0.09
@@ -852,12 +797,12 @@ Cohesion: 0.11
 Nodes (17): ADDED Requirements, MODIFIED Requirements, REMOVED Requirements, Requirement: Archive eligibility and exclusion of empty sessions, Requirement: Atomic archived draft and cursor preservation, Requirement: Manual archive action, Scenario: Completed command prints no output, Scenario: Draft-only timeout creates history (+9 more)
 
 ### Community 155 - "AppleTerminalView.swift"
-Cohesion: 0.14
-Nodes (17): CTRun, NSDictionary, TTFont, FallbackFontKey, LinkHighlightMode, always, alwaysWithModifier, hover (+9 more)
+Cohesion: 0.18
+Nodes (13): FallbackFontKey, LinkHighlightMode, always, alwaysWithModifier, hover, hoverWithModifier, LinkReporting, explicit (+5 more)
 
 ### Community 156 - "UIColor"
-Cohesion: 0.13
-Nodes (10): Color, .uiColor, NSAttributedString, Bool, CGFloat, Color, TTColor, UIColor (+2 more)
+Cohesion: 0.16
+Nodes (8): Color, .uiColor, CGFloat, Color, TTColor, UIColor, .nativeBackgroundColor, .nativeForegroundColor
 
 ### Community 157 - "ADDED Requirements"
 Cohesion: 0.33
@@ -868,36 +813,36 @@ Cohesion: 0.12
 Nodes (16): ADDED Requirements, Purpose, Requirement: Bounded colored saved output, Requirement: Continuous saved-output terminal, Requirement: Normal terminal screen behavior, Requirement: Output restoration does not restore runtime state, Requirement: Safe historical rendering, Scenario: Colored output is restored (+8 more)
 
 ### Community 159 - "BlockElementRect"
-Cohesion: 0.18
-Nodes (12): CGFloat, BlockAlpha, dark, full, light, medium, BlockElementMapping, BlockElementRect (+4 more)
-
-### Community 160 - "Int"
 Cohesion: 0.16
-Nodes (25): alignToPixel(), buildDrawData(), buildDrawDataPass(), CacheSignature, CustomGlyphBitmap, CustomGlyphEntry, CustomGlyphKey, handleAtlasChange() (+17 more)
+Nodes (15): CGFloat, BlockAlpha, dark, full, light, medium, BlockElementMapping, BlockElementRect (+7 more)
+
+### Community 160 - "renderCustomGlyphBitmap"
+Cohesion: 0.15
+Nodes (22): alignToPixel(), CustomGlyphBitmap, CustomGlyphEntry, CustomGlyphKey, GlyphAtlasKind, color, grayscale, GlyphEntry (+14 more)
 
 ### Community 161 - "Color"
 Cohesion: 0.19
 Nodes (6): Color, LabColor, Bool, Double, UInt16, UInt8
 
 ### Community 162 - "SixelDcsHandler"
-Cohesion: 0.24
+Cohesion: 0.22
 Nodes (6): SixelDcsHandler, Character, cstring, Int, UInt32, UInt8
 
 ### Community 163 - "MetalError"
 Cohesion: 0.12
 Nodes (16): Error, RestoreError, shellAlreadyStarted, MetalError, atlasUnavailable, commandQueueUnavailable, .description, deviceUnavailable (+8 more)
 
+### Community 164 - "Foundation"
+Cohesion: 0.09
+Nodes (7): Foundation, UIKit, Array, NSAttributedString, Bool, AccessibilityService, SyncDebug
+
 ### Community 165 - "DoubleButton"
 Cohesion: 0.16
 Nodes (12): UIControl, UILabel, DoubleButton, .primaryText, .secondaryText, Bool, CGFloat, CGRect (+4 more)
 
-### Community 166 - "Int"
-Cohesion: 0.15
-Nodes (6): NSAttributedString.Key, NSMutableAttributedString, NSAttributedString, ClosedRange, Int, NSAttributedString
-
-### Community 167 - "EditableDraft"
-Cohesion: 0.20
-Nodes (7): EditableDraft, .isValid, Bool, Int, URL, UUID, TranscriptStoreTests
+### Community 166 - ".accessibilityAttributedDisplayText"
+Cohesion: 0.33
+Nodes (4): NSAttributedString.Key, NSMutableAttributedString, NSAttributedString, NSAttributedString
 
 ### Community 168 - "Requirement: Consolidated deadlines and event-driven activity"
 Cohesion: 0.40
@@ -907,9 +852,9 @@ Nodes (4): ADDED Requirements, Requirement: Consolidated deadlines and event-dri
 Cohesion: 0.50
 Nodes (4): Requirement: Application quit, Scenario: Backgrounding alone, Scenario: Quit with explicitly detached work, Scenario: Quit with hidden work
 
-### Community 170 - "KittyKeyEvent"
-Cohesion: 0.15
-Nodes (14): KittyKey, functional, none, unicode, KittyKeyEvent, UInt32, UnicodeScalar, KittyKeyboardEventType (+6 more)
+### Community 170 - "KittyKey"
+Cohesion: 0.33
+Nodes (5): KittyKey, functional, none, unicode, UInt32
 
 ### Community 171 - "TerminalDebugView"
 Cohesion: 0.19
@@ -927,25 +872,29 @@ Nodes (10): 1. Use bounded rendered snapshots rather than raw escape-sequence re
 Cohesion: 0.25
 Nodes (7): Capabilities, Dependencies and completion, Impact, Modified Capabilities, New Capabilities, What Changes, Why
 
+### Community 175 - ".selectNone"
+Cohesion: 0.16
+Nodes (5): Any, Selector, Bool, Int, TerminalView
+
+### Community 176 - ".button"
+Cohesion: 0.50
+Nodes (3): RecoveryHistoryUITests, Bool, NSButton
+
 ### Community 177 - "Line"
 Cohesion: 0.23
-Nodes (6): Line, .debugDescription, .startLine, .startLocation, LineFragment, Int
+Nodes (7): CustomDebugStringConvertible, Line, .debugDescription, .startLine, .startLocation, LineFragment, Int
 
 ### Community 178 - "Requirements"
-Cohesion: 0.13
-Nodes (15): Requirement: Durable session transcripts, Requirement: Event-driven durable session storage, Requirement: Last-command titles, Requirement: Normal terminal screen behavior, Requirement: Recoverable fresh-shell startup failure, Requirement: Safe historical rendering, Requirement: Star preserves archive eligibility rules, Requirements (+7 more)
+Cohesion: 0.14
+Nodes (14): Requirement: Event-driven durable session storage, Requirement: Last-command titles, Requirement: Normal terminal screen behavior, Requirement: Output restoration does not restore runtime state, Requirement: Safe historical rendering, Requirement: Star preserves archive eligibility rules, Requirements, Scenario: Full-screen application exits normally (+6 more)
 
 ### Community 179 - "Stars and archive expiry verification"
 Cohesion: 0.33
 Nodes (5): Build and validation, Native app checks, Recorded results, Stars and archive expiry verification, Storage and lifecycle checks
 
-### Community 180 - "History and session reopening"
-Cohesion: 0.40
-Nodes (4): History and session reopening, Reproducible checks, Results, Shared archive eligibility follow-up
-
 ### Community 181 - "README.md"
 Cohesion: 0.08
-Nodes (18): Menu Bar Terminal — Kanban, Status guide, Behavior and implementation, Evidence, Inline confirmation follow-up, New session verification, Pre-storage boundary, Automated checks (+10 more)
+Nodes (17): Menu Bar Terminal — Kanban, Status guide, History and session reopening, Reproducible checks, Results, Shared archive eligibility follow-up, Behavior and implementation, Evidence (+9 more)
 
 ### Community 182 - "Decisions"
 Cohesion: 0.17
@@ -975,9 +924,9 @@ Nodes (11): Appearance, Behavior, Colors, Getting Default Options, Graphics, Ove
 Cohesion: 0.17
 Nodes (11): Basic Usage, Custom Terminal Size, Dispatch Queue, Headless Terminal Usage, Overview, Playback, Reading Terminal Output, Recording (+3 more)
 
-### Community 189 - ".decode"
-Cohesion: 0.30
-Nodes (8): KittyPlaceholder, KittyPlaceholderCell, KittyPlaceholderDecoder, KittyPlaceholderRenderPlacement, CGSize, Character, Int, UInt32
+### Community 189 - "ViewLineInfo"
+Cohesion: 0.27
+Nodes (9): ViewLineInfo, KittyPlaceholder, KittyPlaceholderCell, KittyPlaceholderDecoder, KittyPlaceholderRenderPlacement, CGSize, Character, Int (+1 more)
 
 ### Community 191 - "Decisions"
 Cohesion: 0.18
@@ -987,17 +936,17 @@ Nodes (10): Confirm potentially destructive replacement, Context, Decisions, Goa
 Cohesion: 0.18
 Nodes (10): ADDED Requirements, Requirement: Explicit new session replacement, Scenario: Cancel replacement, Scenario: Cancel replacement with an unsubmitted draft, Scenario: Confirm replacement of running work, Scenario: Confirm replacement with an unsubmitted draft, Scenario: Hide active work, Scenario: Replace idle session (+2 more)
 
-### Community 193 - "TextRange"
-Cohesion: 0.11
-Nodes (20): UITextPosition, UITextRange, UITextSelectionRect, Bool, CGRect, NSWritingDirection, TextPosition, .description (+12 more)
+### Community 193 - "TextSelectionRect"
+Cohesion: 0.20
+Nodes (10): UITextSelectionRect, Bool, CGRect, NSWritingDirection, TextSelectionRect, .containsEnd, .containsStart, .isVertical (+2 more)
 
 ### Community 194 - "BellStyle"
 Cohesion: 0.20
 Nodes (8): CaseIterable, BellStyle, .displayName, none, sound, soundAndVisual, .tagName, visual
 
-### Community 195 - ".pressesBegan"
-Cohesion: 0.19
-Nodes (8): UIKey, UIKeyboardHIDUsage, UIPress, UIPressesEvent, PendingKittyKeyEvent, Set, Timer, UnicodeScalar
+### Community 195 - "KittyKeyEvent"
+Cohesion: 0.13
+Nodes (17): OptionSet, UIKey, UIKeyboardHIDUsage, UIPress, UIPressesEvent, PendingKittyKeyEvent, Set, Timer (+9 more)
 
 ### Community 196 - "Getting Started with SwiftTerm"
 Cohesion: 0.20
@@ -1007,9 +956,9 @@ Nodes (9): Adding SwiftTerm to Your Project, Getting Started with SwiftTerm, Hea
 Cohesion: 0.22
 Nodes (8): ADDED Requirements, Requirement: Recent archive and in-place history navigation, Scenario: Confirm before switching away from an unfinished command, Scenario: Empty session replacement leaves History unchanged, Scenario: Navigate history, Scenario: No archive exists, Scenario: Rearchived item moves to the top, Scenario: Reopen last during active work
 
-### Community 198 - ".selectNone"
-Cohesion: 0.27
-Nodes (3): Bool, Int, TerminalView
+### Community 198 - "SearchOptions"
+Cohesion: 0.21
+Nodes (5): .options, SearchOptions, Bool, SearchState, Bool
 
 ### Community 199 - "Connecting via SSH"
 Cohesion: 0.22
@@ -1040,24 +989,20 @@ Cohesion: 0.25
 Nodes (7): Automated verification, Build and compatibility, Direct UI inspection and limits, Empty-app idle baseline, Popup foundation verification, Re-verification after startup fixes, Reproduce
 
 ### Community 207 - "AppKit"
-Cohesion: 0.11
-Nodes (15): AppKit, Carbon, CSQLite, Darwin, OSLog, PopupUI, PTYSupport, snapshotFiles() (+7 more)
-
-### Community 208 - "ArchiveRetentionTests"
-Cohesion: 0.36
-Nodes (4): ArchiveRetentionTests, Clock, URL, UUID
+Cohesion: 0.12
+Nodes (13): AppKit, Carbon, CSQLite, Darwin, OSLog, PopupUI, PTYSupport, snapshotFiles() (+5 more)
 
 ### Community 209 - "Requirement: Save before New session replacement"
 Cohesion: 0.18
 Nodes (10): ADDED Requirements, Requirement: Quit preserves completed-command state, Requirement: Save before New session replacement, Scenario: Cancel mid-command quit, Scenario: Confirm mid-command quit, Scenario: Final archival failure, Scenario: Quit idle, Scenario: Save confirmed active session (+2 more)
 
-### Community 210 - "NSColor"
-Cohesion: 0.07
-Nodes (17): .native, .nsColor, NSAttributedString, NSBezierPath, NSColor, NSView, Bool, CGFloat (+9 more)
-
 ### Community 211 - "Requirement: Explicit new session replacement"
 Cohesion: 0.22
 Nodes (9): Requirement: Explicit new session replacement, Scenario: Cancel replacement, Scenario: Cancel replacement with an unsubmitted draft, Scenario: Confirm replacement of running work, Scenario: Confirm replacement with an unsubmitted draft, Scenario: Hide active work, Scenario: Replace idle session, Scenario: Uncertain activity (+1 more)
+
+### Community 212 - "Archive deletion recovery verification"
+Cohesion: 0.33
+Nodes (5): Archive deletion recovery verification, Build and validation, Native app checks, Recorded results, Storage, deadlines, and protection
 
 ### Community 213 - "MouseProtocolEncoding"
 Cohesion: 0.33
@@ -1067,9 +1012,9 @@ Nodes (6): MouseProtocolEncoding, sgr, sgrPixel, urxvt, utf8, x10
 Cohesion: 0.33
 Nodes (6): TerminalConformance, vt100, vt200, vt300, vt400, vt500
 
-### Community 215 - "Color"
+### Community 215 - "Event-driven transcript persistence"
 Cohesion: 0.33
-Nodes (6): Color, ansi256, defaultColor, defaultInvertedColor, snapshotRGB, trueColor
+Nodes (5): Durability and recovery, Event-driven transcript persistence, Final acceptance, Reproduction, Save contract
 
 ### Community 216 - "2026-10-19-add-history-and-session-reopening/proposal.md"
 Cohesion: 0.25
@@ -1111,29 +1056,13 @@ Nodes (3): Built-in macOS Find Bar, Custom Search UI, Search
 Cohesion: 0.22
 Nodes (7): DeadlineScheduler, Date, DispatchWorkItem, TimeInterval, Void, .persistence, DeadlineSchedulerTests
 
-### Community 226 - ".init"
-Cohesion: 0.40
-Nodes (3): CGRect, NSCoder, NSFont
-
 ### Community 227 - "SemanticPrompt.swift"
 Cohesion: 0.09
-Nodes (24): OptionSet, SemanticInputState, armed, idle, prompt, submitted, SemanticPromptClickBehavior, disabled (+16 more)
+Nodes (23): SemanticInputState, armed, idle, prompt, submitted, SemanticPromptClickBehavior, disabled, enabled (+15 more)
 
-### Community 231 - "LocalProcess.swift"
-Cohesion: 0.50
-Nodes (3): Dispatch, Subprocess, System
-
-### Community 232 - ".metalRenderer"
-Cohesion: 0.19
-Nodes (5): Date, Error, MetalTerminalRenderer, MTKView, MTLDevice
-
-### Community 233 - "FunctionalEncoding"
-Cohesion: 0.50
-Nodes (4): FunctionalEncoding, csiLetter, csiTilde, csiU
-
-### Community 234 - ".startSelectionTimer"
-Cohesion: 0.50
-Nodes (3): escaping, MainActor, Task
+### Community 232 - "MetalRendererStatus"
+Cohesion: 0.13
+Nodes (14): MetalRendererStatus, State, disabled, fellBackToCoreGraphics, healthy, recovering, waitingForFirstFrame, Date (+6 more)
 
 ### Community 236 - "Requirement: Quit preserves completed-command state"
 Cohesion: 0.50
@@ -1152,16 +1081,16 @@ Cohesion: 0.43
 Nodes (5): SnapshotRow, SnapshotRun, Bool, Color, Int
 
 ### Community 243 - ".drawCursor"
-Cohesion: 0.18
+Cohesion: 0.20
 Nodes (6): CALayer, CaretView, Bool, CGContext, CGContext, NSRect
 
 ### Community 244 - "Requirement: Archive eligibility and exclusion of empty sessions"
 Cohesion: 0.22
 Nodes (9): Requirement: Archive eligibility and exclusion of empty sessions, Scenario: Completed command prints no output, Scenario: Draft-only timeout creates history, Scenario: Empty checkpoint must not become recovered history, Scenario: First running command has produced output, Scenario: Recover committed draft-only history, Scenario: Reopened history survives an interrupted first new command, Scenario: Replace an untouched session repeatedly (+1 more)
 
-### Community 245 - ".handlePrint"
-Cohesion: 0.09
-Nodes (7): Bool, LinkRowEdgeInfo, ReadingBuffer, Character, Int32, Int8, UnicodeScalar
+### Community 245 - ".getCharacter"
+Cohesion: 0.08
+Nodes (13): .displayText, Bool, BufferKind, active, alt, normal, LinkRowEdgeInfo, SemanticPromptOptions (+5 more)
 
 ### Community 246 - "2026-10-19-automate-idle-session-lifecycle/design.md"
 Cohesion: 0.18
@@ -1223,32 +1152,28 @@ Nodes (3): Requirement: Bounded colored saved output, Scenario: Colored output i
 Cohesion: 0.67
 Nodes (3): Requirement: Immediate archival on explicit session exit, Scenario: Exit and replace immediately, Scenario: Exit archival fails
 
-### Community 268 - "Requirement: Output restoration does not restore runtime state"
-Cohesion: 0.67
-Nodes (3): Requirement: Output restoration does not restore runtime state, Scenario: Previous variables are not restored, Scenario: Session ended during a running command
-
 ### Community 269 - "Requirement: Explicit exit overrides retention"
 Cohesion: 0.67
 Nodes (3): Requirement: Explicit exit overrides retention, Scenario: Exit before grace expires, Scenario: Exit with Keep idle enabled
 
-### Community 272 - "GlyphEntry"
-Cohesion: 0.20
-Nodes (16): CFIndex, GlyphAtlasKind, color, grayscale, GlyphEntry, GlyphKey, scaledFontFor(), ShaperCache (+8 more)
+### Community 272 - "ShaperRun"
+Cohesion: 0.23
+Nodes (14): CFIndex, buildShapedSegments(), ShapedRun, ShapedSegment, ShaperCache, ShaperGlyphRun, ShaperKey, ShaperRun (+6 more)
 
 ## Knowledge Gaps
-- **1393 isolated node(s):** `.acceptsFirstResponder`, `.isFlipped`, `.isConfirming`, `.text`, `.text` (+1388 more)
+- **1406 isolated node(s):** `.acceptsFirstResponder`, `.isFlipped`, `.isConfirming`, `.historyActionsEnabled`, `.text` (+1401 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Terminal` connect `Terminal` to `.completeSwitch`, `EscapeSequenceParser`, `WindowManipulationCommand`, `.implicitLineSegmentText`, `TerminalFindBarView`, `TerminalView`, `.stop`, `Bool`, `.drawTerminalContents`, `Bool`, `Bool`, `RenderedSnapshot`, `ArraySlice`, `SixelDcsHandler`, `Int`, `KittyKeyEvent`, `TerminalDebugView`, `String`, `.canPerformAction`, `Line`, `TTImage`, `Bool`, `TerminalAdapter`, `.selectNone`, `Data`, `NSColor`, `.colorsChanged`, `MouseProtocolEncoding`, `TerminalConformance`, `Int`, `TerminalView`, `SemanticScanState`, `TerminalView`, `CharData`, `.resetFont`, `Buffer`, `SemanticPrompt.swift`, `Int`, `CursorStyle`, `Position`, `TerminalProgressBarView`, `NSEvent`, `uitiLog`, `TerminalBidi`, `.installRenderedSnapshot`, `TerminalAccessory`, `CGFloat`, `CC`, `BufferLine`, `.handlePrint`, `.queuePendingDisplay`, `HeadlessTerminal`, `.lines`?**
-  _High betweenness centrality (0.226) - this node is a cross-community bridge._
-- **Why does `String` connect `String` to `Shortcut`, `GlyphAtlas`, `.switchArchive`, `LocalProcessTerminalView`, `EscapeSequences`, `.implicitLineSegmentText`, `TerminalFindBarView`, `.start`, `TerminalView`, `SessionPersistence`, `.stop`, `Bool`, `GlyphEntry`, `.fork`, `SemanticPromptKind`, `Equatable`, `RenderedSnapshot`, `PopupViewController`, `Bool`, `Terminal`, `HangulInput`, `ArraySlice`, `Int`, `Color`, `MetalError`, `ExtensionsTerminal.swift`, `DoubleButton`, `Int`, `EditableDraft`, `KittyKeyEvent`, `TerminalDebugView`, `TranscriptStore`, `Line`, `.showFindBar`, `Bool`, `AppController`, `.textPresentationAdjusted`, `TextRange`, `BellStyle`, `.pressesBegan`, `TerminalAdapter`, `.selectNone`, `SavedSession`, `MetalTrackedCommandBufferStatus`, `TerminalSession`, `AppKit`, `NSColor`, `Int`, `TerminalView`, `TerminalView`, `CharData`, `Buffer`, `MetalFrameCoordinator`, `Int`, `LocalProcess`, `CursorStyle`, `Position`, `TerminalView`, `.stop`, `NSEvent`, `uitiLog`, `Coordinator`, `.installRenderedSnapshot`, `TerminalAccessory`, `.handlePrint`, `BufferLine`, `CircularBufferLineList`, `CGFloat`, `Int`, `KittyKeyboardEncoder`, `HeadlessTerminal`?**
-  _High betweenness centrality (0.199) - this node is a cross-community bridge._
-- **Why does `TerminalView` connect `TerminalView` to `TerminalFindBarView`, `.requestMetalDisplay`, `.setNeedsDisplay`, `Bool`, `Equatable`, `Foundation`, `Terminal`, `ArraySlice`, `AppleTerminalView.swift`, `TerminalDebugView`, `String`, `.showFindBar`, `BellStyle`, `.selectNone`, `NSColor`, `.colorsChanged`, `MetalBufferingMode`, `CharData`, `TerminalView`, `.resetFont`, `SemanticPrompt.swift`, `AccessibilityService`, `MetalRendererStatus`, `CursorStyle`, `Position`, `TerminalProgressBarView`, `NSEvent`, `TerminalBidi`, `.drawCursor`, `CGFloat`, `Int`, `.queuePendingDisplay`?**
-  _High betweenness centrality (0.105) - this node is a cross-community bridge._
+- **Why does `Terminal` connect `Terminal` to `OfflineSnapshotParser`, `EscapeSequenceParser`, `WindowManipulationCommand`, `Bool`, `TerminalView`, `.stop`, `.singleTap`, `Bool`, `RenderedSnapshot`, `.setMode`, `ArraySlice`, `SixelDcsHandler`, `.accessibilityAttributedDisplayText`, `TerminalDebugView`, `String`, `.selectNone`, `ActiveHyperlink`, `Line`, `.lines`, `SearchService`, `KittyKeyEvent`, `TerminalAdapter`, `SearchEngine`, `TextRange`, `.colorsChanged`, `MouseProtocolEncoding`, `TerminalConformance`, `Int`, `TerminalView`, `SemanticScanState`, `TerminalView`, `CharData`, `SearchLineCache`, `Buffer`, `SemanticPrompt.swift`, `Int`, `CursorStyle`, `Position`, `TerminalProgressBarView`, `NSEvent`, `TerminalBidi`, `.installRenderedSnapshot`, `TerminalAccessory`, `CGFloat`, `CC`, `BufferLine`, `.getCharacter`, `.queuePendingDisplay`, `HeadlessTerminal`, `.dispatchEsc`?**
+  _High betweenness centrality (0.254) - this node is a cross-community bridge._
+- **Why does `String` connect `String` to `Shortcut`, `OfflineSnapshotParser`, `GlyphAtlas`, `.switchArchive`, `LocalProcessTerminalView`, `EscapeSequences`, `Bool`, `TerminalFindBarView`, `.start`, `TerminalView`, `SessionPersistence`, `.stop`, `ShaperRun`, `Bool`, `SemanticPromptKind`, `.scrollTo`, `RenderedSnapshot`, `PopupViewController`, `HangulInput`, `ArraySlice`, `renderCustomGlyphBitmap`, `Color`, `MetalError`, `Foundation`, `DoubleButton`, `TerminalDebugView`, `TranscriptStore`, `.selectNone`, `.button`, `Line`, `ActiveHyperlink`, `.lines`, `SearchService`, `Terminal`, `AppController`, `.textPresentationAdjusted`, `TextSelectionRect`, `BellStyle`, `KittyKeyEvent`, `TerminalAdapter`, `CGFloat`, `SearchOptions`, `SearchEngine`, `TextRange`, `TerminalSession`, `AppKit`, `Int`, `Int`, `TerminalView`, `TerminalView`, `CharData`, `Buffer`, `MetalFrameCoordinator`, `Int`, `LocalProcess`, `CursorStyle`, `Position`, `TerminalView`, `NSEvent`, `Coordinator`, `.installRenderedSnapshot`, `TerminalAccessory`, `.getCharacter`, `BufferLine`, `CircularBufferLineList`, `captureRecovery`, `KittyKeyboardEncoder`, `HeadlessTerminal`, `.dispatchEsc`?**
+  _High betweenness centrality (0.215) - this node is a cross-community bridge._
+- **Why does `TerminalView` connect `TerminalView` to `CGRect`, `TerminalView`, `.singleTap`, `CoreGraphics`, `HangulInput`, `AppleTerminalView.swift`, `UIColor`, `Foundation`, `.accessibilityAttributedDisplayText`, `PendingKoreanResyllabificationResult`, `String`, `.selectNone`, `SearchService`, `Terminal`, `ViewLineInfo`, `BellStyle`, `KittyKeyEvent`, `TextRange`, `.colorsChanged`, `TerminalView`, `MetalBufferingMode`, `CharData`, `MetalFrameCoordinator`, `MetalRendererStatus`, `Position`, `TerminalView`, `TerminalProgressBarView`, `CursorStyle`, `TerminalBidi`, `TerminalAccessory`, `CGFloat`, `BufferLine`, `CircularBufferLineList`, `KittyKeyboardEncoder`, `.queuePendingDisplay`?**
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
 - **Are the 27 inferred relationships involving `Terminal` (e.g. with `.dispatchExecute()` and `.dispatchOsc()`) actually correct?**
   _`Terminal` has 27 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 2 inferred relationships involving `TerminalView` (e.g. with `MetalAutomaticRecoveryPolicy` and `TextPosition`) actually correct?**

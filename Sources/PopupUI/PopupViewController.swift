@@ -73,6 +73,17 @@ import TerminalCore
     public private(set) var isTrackingSessionMenu = false
     public var onHistoryStar: ((UUID, Bool) -> Void)?
     public var onDeleteArchive: ((UUID) -> Void)?
+    public var onRestoreArchive: ((UUID) -> Void)?
+    public var onPurgeArchive: ((UUID) -> Void)?
+    public var onPurgeRecentlyDeleted: (() -> Void)?
+    public var onDeleteAllArchives: ((Bool) -> Void)?
+    private var recoveryRestores: [NSButton: UUID] = [:]
+    private var recoveryPurges: [NSButton: UUID] = [:]
+    public private(set) var recentlyDeletedItems: [SavedSession] = []
+    public private(set) var recoveryExpanded = false
+    public private(set) var isBulkDeletionPresented = false
+    public private(set) var bulkRecoveryEnabled = false
+    public private(set) var isHistoryBusy = false
     private let keepIdleButton = NSButton(checkboxWithTitle: "Keep idle", target: nil, action: nil)
     public var onShortcut: ((Shortcut) -> Void)?
     public var onNewSession: (() -> Void)?
@@ -226,6 +237,10 @@ import TerminalCore
 
     public override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 500))
+        // History detaches the terminal, whose intrinsic size otherwise supplies
+        // the popup's width. Keep its normal minimum while allowing larger sizes.
+        view.widthAnchor.constraint(greaterThanOrEqualToConstant: 760).isActive = true
+        view.heightAnchor.constraint(greaterThanOrEqualToConstant: 500).isActive = true
         view.setAccessibilityLabel("Menu Bar Terminal popup")
         shortcutLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
         shortcutLabel.setAccessibilityLabel("Current popup shortcut")
@@ -333,6 +348,7 @@ import TerminalCore
         for button in historyButtons.keys { button.isEnabled = !replacing }
         for button in historyStars.keys { button.isEnabled = !replacing }
         for (button, id) in historyDeletes { button.isEnabled = !replacing && historyItems.first(where: { $0.id == id })?.starred == false }
+        updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
         showActivity(terminal?.statusText ?? "")
     }
 
@@ -369,12 +385,76 @@ import TerminalCore
         _ = view
         message.stringValue = text; message.textColor = .secondaryLabelColor
     }
-    public func updateHistory(_ items: [SavedSession]) {
+    public func setHistoryBusy(_ busy: Bool) {
+        isHistoryBusy = busy
+        updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
+    }
+    private var historyActionsEnabled: Bool { !isHistoryBusy && terminal?.isReplacing != true }
+    private func historyAction(_ title: String, _ action: Selector, id: String) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.identifier = NSUserInterfaceItemIdentifier(id)
+        button.setAccessibilityLabel(title)
+        button.isEnabled = historyActionsEnabled
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        return button
+    }
+    private func addHistoryRow(_ views: [NSView]) {
+        let row = NSStackView(views: views)
+        row.distribution = .fill
+        row.spacing = 8
+        historyRows.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
+    }
+    public func updateHistory(_ items: [SavedSession], recentlyDeleted: [SavedSession] = []) {
         _ = view
         historyItems = items
+        recentlyDeletedItems = recentlyDeleted
         reopenButton.isEnabled = !items.isEmpty && terminal?.isReplacing != true
         for row in historyRows.arrangedSubviews { historyRows.removeArrangedSubview(row); row.removeFromSuperview() }
         historyButtons.removeAll(); historyStars.removeAll(); historyDeletes.removeAll()
+        recoveryRestores.removeAll(); recoveryPurges.removeAll()
+        if !recentlyDeleted.isEmpty {
+            let disclosure = historyAction("\(recoveryExpanded ? "Hide" : "Show") Recently deleted (\(recentlyDeleted.count))", #selector(toggleRecovery), id: "recovery-disclosure")
+            disclosure.setAccessibilityValue(recoveryExpanded ? "Expanded" : "Collapsed")
+            let purgeAll = historyAction("Delete all", #selector(purgeRecovery), id: "recovery-delete-all")
+            purgeAll.setAccessibilityLabel("Permanently delete all Recently deleted archives")
+            addHistoryRow([disclosure, NSView(), purgeAll])
+            if recoveryExpanded {
+                for item in recentlyDeleted {
+                    let title = item.title.isEmpty ? "Saved session" : item.title
+                    let label = HistoryMetadataField(labelWithString: title)
+                    label.lineBreakMode = .byTruncatingTail; label.toolTip = title
+                    label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+                    let restore = historyAction("Restore", #selector(restoreRecoveryItem(_:)), id: "recovery-restore-\(item.id)")
+                    restore.setAccessibilityLabel("Restore: " + title)
+                    let purge = historyAction("Delete permanently", #selector(purgeRecoveryItem(_:)), id: "recovery-purge-\(item.id)")
+                    purge.setAccessibilityLabel("Delete permanently: " + title)
+                    recoveryRestores[restore] = item.id; recoveryPurges[purge] = item.id
+                    addHistoryRow([label, restore, purge])
+                }
+            }
+        } else { recoveryExpanded = false }
+        if isBulkDeletionPresented {
+            let heading = NSTextField(labelWithString: "Delete all unstarred archives?")
+            heading.font = .systemFont(ofSize: 12, weight: .semibold)
+            historyRows.addArrangedSubview(heading)
+            let option = NSButton(checkboxWithTitle: "Move to Recently deleted", target: self, action: #selector(toggleBulkRecovery(_:)))
+            option.identifier = NSUserInterfaceItemIdentifier("bulk-recovery-option")
+            option.state = bulkRecoveryEnabled ? .on : .off; option.isEnabled = historyActionsEnabled
+            historyRows.addArrangedSubview(option)
+            let outcome = NSTextField(wrappingLabelWithString: bulkRecoveryEnabled
+                ? "Move unstarred archives to Recently deleted for 30 minutes. Starred archives are kept."
+                : "Permanently delete unstarred archives now. They cannot be restored. Starred archives are kept.")
+            outcome.identifier = NSUserInterfaceItemIdentifier("bulk-deletion-outcome")
+            historyRows.addArrangedSubview(outcome)
+            outcome.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
+            addHistoryRow([NSView(), historyAction("Cancel", #selector(cancelBulkDeletion), id: "bulk-deletion-cancel"),
+                historyAction(bulkRecoveryEnabled ? "Move to Recently deleted" : "Delete permanently", #selector(confirmBulkDeletion), id: "bulk-deletion-confirm")])
+        } else {
+            let bulk = historyAction("Delete all archives…", #selector(presentBulkDeletion), id: "archive-delete-all")
+            bulk.isEnabled = historyActionsEnabled && items.contains { !$0.starred }
+            historyRows.addArrangedSubview(bulk)
+        }
         if items.isEmpty { historyRows.addArrangedSubview(NSTextField(labelWithString: "No archived sessions yet.")) }
         for item in items {
             let title = item.title.isEmpty ? "Saved session" : item.title
@@ -383,17 +463,19 @@ import TerminalCore
             button.alignment = .left
             button.lineBreakMode = .byTruncatingTail
             button.toolTip = title
+            button.isEnabled = historyActionsEnabled
             historyButtons[button] = item.id
             let star = NSButton(checkboxWithTitle: "Star", target: self, action: #selector(toggleHistoryStar(_:)))
             star.state = item.starred ? .on : .off
-            star.isEnabled = terminal?.isReplacing != true
+            star.isEnabled = historyActionsEnabled
             star.setAccessibilityLabel("Star " + title)
             historyStars[star] = item.id
-            let delete = NSButton(title: "Delete permanently", target: self, action: #selector(deleteHistoryItem(_:)))
-            delete.isEnabled = !item.starred && terminal?.isReplacing != true
-            delete.setAccessibilityLabel("Delete permanently: " + title)
+            let delete = NSButton(title: "Delete", target: self, action: #selector(deleteHistoryItem(_:)))
+            delete.isEnabled = !item.starred && historyActionsEnabled
+            delete.setAccessibilityLabel("Move to Recently deleted: " + title)
             historyDeletes[delete] = item.id
             let row = NSStackView(views: [button, star, delete])
+            row.distribution = .fill
             row.spacing = 8
             historyRows.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: historyRows.widthAnchor).isActive = true
@@ -413,6 +495,8 @@ import TerminalCore
         _ = view
         guard !isShowingHistory else { return }
         isShowingHistory = true
+        recoveryExpanded = false; isBulkDeletionPresented = false; bulkRecoveryEnabled = false
+        updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
         terminal?.hideTerminalView()
         terminal?.detach()
         historyScroll.isHidden = false
@@ -422,6 +506,7 @@ import TerminalCore
         _ = view
         guard isShowingHistory else { return }
         isShowingHistory = false
+        isBulkDeletionPresented = false; bulkRecoveryEnabled = false
         historyScroll.isHidden = true
         historyButton.title = "History"
         if view.window != nil { terminal?.openTerminal(); terminal?.attach(to: terminalContainer); terminal?.focus() }
@@ -454,6 +539,35 @@ import TerminalCore
     }
     @objc private func deleteHistoryItem(_ sender: NSButton) {
         if let id = historyDeletes[sender] { sender.isEnabled = false; onDeleteArchive?(id) }
+    }
+    @objc private func toggleRecovery() {
+        recoveryExpanded.toggle(); updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
+    }
+    @objc private func restoreRecoveryItem(_ sender: NSButton) {
+        if let id = recoveryRestores[sender] { onRestoreArchive?(id) }
+    }
+    @objc private func purgeRecoveryItem(_ sender: NSButton) {
+        if let id = recoveryPurges[sender] { onPurgeArchive?(id) }
+    }
+    @objc private func purgeRecovery() { onPurgeRecentlyDeleted?() }
+    @objc private func presentBulkDeletion() {
+        isBulkDeletionPresented = true; bulkRecoveryEnabled = false
+        updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
+    }
+    @objc private func toggleBulkRecovery(_ sender: NSButton) {
+        bulkRecoveryEnabled = sender.state == .on
+        updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
+    }
+    @objc private func cancelBulkDeletion() {
+        isBulkDeletionPresented = false; bulkRecoveryEnabled = false
+        updateHistory(historyItems, recentlyDeleted: recentlyDeletedItems)
+    }
+    public func cancelHistoryActions() {
+        if isBulkDeletionPresented { cancelBulkDeletion() }
+    }
+    @objc private func confirmBulkDeletion() {
+        let recoverable = bulkRecoveryEnabled
+        cancelBulkDeletion(); onDeleteAllArchives?(recoverable)
     }
     @objc private func toggleKeepIdle() { terminal?.keepIdle = keepIdleButton.state == .on }
     @objc private func openHistory() { if isShowingHistory { showTerminal() } else { onHistory?() } }

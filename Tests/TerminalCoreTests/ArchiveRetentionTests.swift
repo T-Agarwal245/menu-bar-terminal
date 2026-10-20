@@ -116,8 +116,10 @@ final class ArchiveRetentionTests: XCTestCase {
         store.failAt = .beforeCommit
         XCTAssertThrowsError(try store.deleteArchive(id: item.id))
         XCTAssertEqual(try store.load(id: item.id).snapshot, item.snapshot)
-        store.failAt = .cleanup
+        store.failAt = nil
         try store.deleteArchive(id: item.id)
+        store.failAt = .cleanup
+        try store.purgeArchive(id: item.id)
         XCTAssertTrue(try store.loadAll().isEmpty)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(at: path, includingPropertiesForKeys: nil).filter { $0.pathExtension == "snapshot" }.count, 1)
         let recovered = try TranscriptStore(root: path)
