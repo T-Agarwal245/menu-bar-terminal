@@ -49,3 +49,6 @@ xcuserdata/
 
 # Graphify output is generated locally
 graphify-out/
+
+# Local agent tool configuration
+.codex/
