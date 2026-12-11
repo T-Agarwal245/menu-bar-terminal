@@ -73,3 +73,7 @@ scripts/check-popup.sh        # native popup checks; needs a logged-in graphical
 ## Acknowledgments
 
 Terminal emulation by [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) by Miguel de Icaza, MIT License.
+
+## License
+
+[MIT](LICENSE) © 2026 Tanmay Agarwal. You can use, modify and redistribute this code, including commercially, as long as the copyright notice and license are kept. The vendored SwiftTerm keeps its own [MIT license](Vendor/SwiftTerm/LICENSE).
