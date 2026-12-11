@@ -46,3 +46,6 @@ graphify-out/graph.html
 DerivedData/
 xcuserdata/
 *.xcuserstate
+
+# Graphify output is generated locally
+graphify-out/
