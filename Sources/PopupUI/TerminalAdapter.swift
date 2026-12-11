@@ -42,6 +42,8 @@ import TerminalCore
         }
     }
     public let deadlineScheduler = DeadlineScheduler()
+    public var detailsPresentationDate: Date? { didSet { rescheduleDeadlines() } }
+    public var onDetailsPresentation: (() -> Void)?
     private var deadlineGeneration = 0
     private func rescheduleDeadlines() {
         deadlineGeneration += 1
@@ -53,7 +55,7 @@ import TerminalCore
             do {
                 let next = try await persistence?.reconcileRetention()
                 guard !stopped, generation == deadlineGeneration else { return }
-                deadlineScheduler.schedule(draftDelay: draftDue.map { $0.time - draftNow() }, archiveDate: next)
+                deadlineScheduler.schedule(draftDelay: draftDue.map { $0.time - draftNow() }, archiveDate: [next, detailsPresentationDate].compactMap { $0 }.min())
             } catch { persistence?.onError?(error.localizedDescription) }
         }
     }
@@ -237,6 +239,14 @@ import TerminalCore
         archiveIdentity = UUID(); reopened = nil; reopenedSnapshot = nil
         keepIdle = false; onHistoryChanged?(); onStatusChanged?()
         if terminalVisible && !stopped { dismissalPhase = .ready; rebuildAndStart() }
+        else if !stopped && container == nil { releaseRetiredTerminal() }
+    }
+    /// The retired shell's output is archived, and opening again always rebuilds,
+    /// so drop its scrollback, view and glyph caches now instead of holding them
+    /// while hidden, and hand the freed pages back to the system.
+    private func releaseRetiredTerminal() {
+        makeTerminal()
+        malloc_zone_pressure_relief(nil, 0)
     }
     public enum DismissalChoice { case keepIdle, stableSave, discard }
     public func resolveDismissalFailure(_ choice: DismissalChoice, identity: UUID) async {
@@ -302,10 +312,10 @@ import TerminalCore
         super.init()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
             object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.reconcileDraftDeadline(); self?.rescheduleDeadlines() }
+                Task { @MainActor in self?.reconcileDraftDeadline(); self?.onDetailsPresentation?(); self?.rescheduleDeadlines() }
             }
         deadlineScheduler.onFire = { [weak self] in
-            self?.reconcileDraftDeadline(); self?.rescheduleDeadlines()
+            self?.reconcileDraftDeadline(); self?.onDetailsPresentation?(); self?.rescheduleDeadlines()
         }
         makeTerminal()
         session.onActivity = { [weak self] in
@@ -355,6 +365,10 @@ import TerminalCore
 
     private func makeTerminal() {
         restoreIdentity = session.identity
+        // AppKit's focus bookkeeping can keep a detached view alive for a while
+        // (seen with the first view a popover showed), and that view pins its
+        // terminal. Empty the outgoing scrollback so it cannot hold megabytes.
+        if !isAttached, let outgoing = terminal { outgoing.resetToInitialState() }
         let options = TerminalOptions(cols: 80, rows: 24, scrollback: Self.scrollbackLimit,
                                       enableSixelReported: false, kittyImageCacheLimitBytes: 0)
         terminal = Terminal(delegate: self, options: options)
@@ -366,6 +380,20 @@ import TerminalCore
         terminalView.resetFontSize()
         terminalView.terminalDelegate = self
         terminalView.setAccessibilityLabel("Interactive zsh terminal")
+        applyNativeColors()
+    }
+
+    /// Default text and background follow the system appearance, so the
+    /// terminal matches the popup in both light and dark mode.
+    public func applyNativeColors() {
+        let appearance = terminalView.window != nil ? terminalView.effectiveAppearance
+            : (terminalView.superview?.effectiveAppearance ?? NSApp.effectiveAppearance)
+        appearance.performAsCurrentDrawingAppearance {
+            terminalView.nativeForegroundColor = NSColor.textColor.usingColorSpace(.sRGB) ?? .textColor
+            terminalView.nativeBackgroundColor = NSColor.textBackgroundColor.usingColorSpace(.sRGB) ?? .textBackgroundColor
+            terminalView.caretColor = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
+        }
+        terminalView.needsDisplay = true
     }
 
     public func start() {
@@ -502,9 +530,13 @@ import TerminalCore
     public func attach(to container: NSView) {
         self.container = container
         isAttached = true
-        terminalView.frame = container.bounds
+        let insets = (container as? TerminalHostView).map { _ in TerminalHostView.terminalInsets } ?? NSEdgeInsetsZero
+        terminalView.frame = NSRect(x: insets.left, y: insets.bottom,
+                                    width: max(0, container.bounds.width - insets.left - insets.right),
+                                    height: max(0, container.bounds.height - insets.top - insets.bottom))
         terminalView.autoresizingMask = [.width, .height]
         container.addSubview(terminalView)
+        applyNativeColors()
         applyPendingSnapshot()
         terminalView.colorChanged(source: terminal, idx: nil)
         terminalView.mouseModeChanged(source: terminal)
@@ -525,6 +557,10 @@ import TerminalCore
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver); self.wakeObserver = nil }
         stopped = true; deadlineGeneration += 1; deadlineScheduler.cancel(); detach()
         session.stop { [weak self] in self?.savingTransition = false; completion?() }
+    }
+    public func captureExportSnapshot() -> RenderedSnapshot {
+        session.drainAvailableOutput()
+        return .capture(terminalView, atIdlePrompt: session.activity == .idle)
     }
     public func captureSnapshot() -> RenderedSnapshot { .capture(terminalView, atIdlePrompt: session.activity == .idle) }
     public var displayText: String { String(decoding: terminal.getBufferAsData(), as: UTF8.self) }

@@ -53,8 +53,28 @@ private actor StoreWorker {
         try? store.retryPendingCleanup()
         return (try store.nextExpiry(), count)
     }
+    func search(_ query: String, excluding id: UUID, offset: Int, limit: Int) throws -> HistoryPage {
+        try opened().searchHistory(query, excluding:id, offset:offset, limit:limit)
+    }
+    func inspect(_ id: UUID) throws -> SavedSession { try opened().inspectArchive(id:id) }
+    func endInspection(_ id: UUID) throws { try opened().releaseInspection(id:id) }
     func read() throws -> [SavedSession] { try opened().loadAll() }
-    func metadata() throws -> [SavedSession] { try opened().loadAll(includeSnapshots: false) }
+    func availability(_ id: UUID) throws -> (Bool,Bool) { try opened().historyAvailability(excluding:id) }
+    func recoveryMetadata(excluding id: UUID) throws -> [SavedSession] { try opened().recoveryMetadata(excluding:id) }
+    func historyMetadata(excluding id: UUID) throws -> [SavedSession] {
+        try opened().loadAll(includeSnapshots:false).filter {
+            $0.archived && $0.archiveEligible && $0.id != id &&
+            ($0.isRecentlyDeleted || $0.starred || $0.expiry.map { $0 > now() } != false)
+        }
+    }
+    func loadEligibleArchive(_ id: UUID) throws -> SavedSession {
+        let value = try opened().load(id:id)
+        guard value.archived, value.archiveEligible, !value.isRecentlyDeleted,
+              value.starred || value.expiry.map({ $0 > now() }) != false else {
+            throw TranscriptStore.StoreError(message:"The selected archive has expired or is unavailable.")
+        }
+        return value
+    }
     func load(_ id: UUID) throws -> SavedSession { try opened().load(id: id) }
     func discardUnused(_ id: UUID) throws {
         let store = try opened(); store.failAt = failure
@@ -183,13 +203,32 @@ private actor StoreWorker {
     }
     public func historyContents(excluding id: UUID) async throws -> HistoryContents {
         _ = try await reconcileRetention()
-        let values = try await worker.metadata().filter { $0.archived && $0.archiveEligible && $0.id != id }
+        let values = try await worker.historyMetadata(excluding:id)
         return HistoryContents(archives: values.filter { !$0.isRecentlyDeleted },
                                recentlyDeleted: values.filter { $0.isRecentlyDeleted })
     }
+    public func historyAvailability(excluding id: UUID) async throws -> (Bool,Bool) { try await worker.availability(id) }
+    public func recoveryMetadata(excluding id: UUID) async throws -> [SavedSession] { try await worker.recoveryMetadata(excluding:id) }
+    public func searchHistory(_ query: String, excluding id: UUID, offset: Int = 0, limit: Int = 40) async throws -> HistoryPage {
+        _ = try await reconcileRetention()
+        return try await worker.search(query, excluding:id, offset:offset, limit:limit)
+    }
+    public func inspectArchive(_ id: UUID) async throws -> (SavedSession, RenderedSnapshot) {
+        _ = try await reconcileRetention()
+        let value = try await worker.inspect(id)
+        do {
+            let snapshot = try RenderedSnapshot.decode(value.snapshot)
+            onRetentionChanged?()
+            return (value,snapshot)
+        } catch { try? await worker.endInspection(id); throw error }
+    }
+    public func endInspection(_ id: UUID) async {
+        do { try await worker.endInspection(id); onRetentionChanged?(); onArchivesRemoved?() }
+        catch { onError?(error.localizedDescription) }
+    }
     public func loadArchive(_ id: UUID) async throws -> (SavedSession, RenderedSnapshot) {
         _ = try await reconcileRetention()
-        let value = try await worker.load(id)
+        let value = try await worker.loadEligibleArchive(id)
         guard value.archived && value.archiveEligible && !value.isRecentlyDeleted else { throw CocoaError(.fileReadNoSuchFile) }
         return (value, try RenderedSnapshot.decode(value.snapshot))
     }

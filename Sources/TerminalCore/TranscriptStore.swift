@@ -41,7 +41,7 @@ public final class TranscriptStore: @unchecked Sendable {
     private var db: OpaquePointer?
     public static let retention: TimeInterval = 604800
     public static let recoveryWindow: TimeInterval = 1800
-    private let now: () -> Date
+    let now: () -> Date
     /// Fault injection is configured only by the store's serial owner.
     public var failAt: FailurePoint?
     public init(root: URL, now: @escaping () -> Date = Date.init) throws {
@@ -62,11 +62,15 @@ public final class TranscriptStore: @unchecked Sendable {
         }
         do {
             try execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA fullfsync=ON;")
+            // A menu bar app stays resident: cap the page cache at 512 KiB (default
+            // 2 MiB) and keep memory-mapped I/O off, so the database never grows
+            // the app's footprint beyond what a query needs.
+            try execute("PRAGMA cache_size=-512; PRAGMA mmap_size=0;")
             var version: Int32 = 0
             let statement = try prepare("PRAGMA user_version")
             if sqlite3_step(statement) == SQLITE_ROW { version = sqlite3_column_int(statement, 0) }
             sqlite3_finalize(statement)
-            guard version <= 5 else { throw StoreError(message: "Session storage was created by a newer app.") }
+            guard version <= 6 else { throw StoreError(message: "Session storage was created by a newer app.") }
             try execute("BEGIN IMMEDIATE")
             do {
                 try execute("""
@@ -104,30 +108,31 @@ public final class TranscriptStore: @unchecked Sendable {
                 try execute("CREATE TABLE IF NOT EXISTS removed_sessions(id TEXT PRIMARY KEY)")
                 try execute("CREATE TABLE IF NOT EXISTS session_stars(id TEXT PRIMARY KEY, starred INTEGER NOT NULL)")
                 try execute("CREATE TABLE IF NOT EXISTS active_sessions(id TEXT PRIMARY KEY)")
-                try execute("PRAGMA user_version=5; COMMIT")
+                try createSearchIndex(migrate: version < 6)
+                try execute("PRAGMA user_version=6; COMMIT")
             } catch { try? execute("ROLLBACK"); throw error }
             try reconcile()
         } catch { sqlite3_close(db); db = nil; throw error }
     }
     deinit { sqlite3_close(db) }
     private func error() -> StoreError { StoreError(message: db.map { String(cString: sqlite3_errmsg($0)) } ?? "Could not open session storage.") }
-    private func execute(_ sql: String) throws {
+    func execute(_ sql: String) throws {
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw error() }
     }
-    private func prepare(_ sql: String) throws -> OpaquePointer {
+    func prepare(_ sql: String) throws -> OpaquePointer {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw error() }
         return statement
     }
-    private func bind(_ value: String, _ index: Int32, _ statement: OpaquePointer) {
+    func bind(_ value: String, _ index: Int32, _ statement: OpaquePointer) {
         value.withCString { pointer in
             _ = sqlite3_bind_text(statement, index, pointer, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
         }
     }
-    private func step(_ statement: OpaquePointer) throws {
+    func step(_ statement: OpaquePointer) throws {
         guard sqlite3_step(statement) == SQLITE_DONE else { throw error() }
     }
-    private func text(_ statement: OpaquePointer, _ index: Int32) -> String {
+    func text(_ statement: OpaquePointer, _ index: Int32) -> String {
         sqlite3_column_text(statement, index).map { String(cString: $0) } ?? ""
     }
     private func fault(_ point: FailurePoint) throws {
@@ -199,6 +204,7 @@ public final class TranscriptStore: @unchecked Sendable {
             if value.archived { sqlite3_bind_double(write, 13, now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) }
             else { sqlite3_bind_null(write, 13) }
             try step(write)
+            try indexSearchText(value)
             // New inserts also respect authoritative protection set before a first save.
             let protection = try prepare("UPDATE sessions SET deadline=NULL WHERE id=? AND starred=1")
             defer { sqlite3_finalize(protection) }
@@ -213,7 +219,7 @@ public final class TranscriptStore: @unchecked Sendable {
     public func loadAll(includeSnapshots: Bool = true) throws -> [SavedSession] {
         try read(includeSnapshots: includeSnapshots)
     }
-    private func read(includeSnapshots: Bool, id: UUID? = nil) throws -> [SavedSession] {
+    func read(includeSnapshots: Bool, id: UUID? = nil) throws -> [SavedSession] {
         let retainedText = includeSnapshots ? "text" : "''"
         let filter = id == nil ? "" : " WHERE id=?"
         let query = try prepare("SELECT id,file,directory,title,result,updated,archived,\(retainedText),eligible,draft,starred,deadline,deleted_at,delete_after,remaining_retention FROM sessions\(filter) ORDER BY updated DESC")
@@ -278,7 +284,7 @@ public final class TranscriptStore: @unchecked Sendable {
             try execute("DELETE FROM sessions WHERE eligible=0")
             try execute("DELETE FROM session_stars WHERE id NOT IN (SELECT id FROM sessions)")
             try execute("UPDATE sessions SET archived=1, deadline=CASE WHEN starred=0 THEN \(now().addingTimeInterval(Self.retention).timeIntervalSinceReferenceDate) ELSE NULL END WHERE eligible=1 AND deleted_at IS NULL AND (archived=0 OR id IN (SELECT id FROM active_sessions))")
-            try execute("DELETE FROM active_sessions")
+            try execute("DELETE FROM active_sessions; DELETE FROM inspection_sessions")
             try fault(.beforeCommit)
             try execute("COMMIT")
         } catch { try? execute("ROLLBACK"); throw error }
@@ -327,10 +333,10 @@ public final class TranscriptStore: @unchecked Sendable {
         bind(id.uuidString, 1, statement); try step(statement)
     }
     private var expiryEligibility: String {
-        "archived=1 AND eligible=1 AND starred=0 AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id)"
+        "archived=1 AND eligible=1 AND starred=0 AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id) AND NOT EXISTS(SELECT 1 FROM inspection_sessions i WHERE i.id=sessions.id)"
     }
     private var recoveryEligibility: String {
-        "archived=1 AND eligible=1 AND starred=0 AND deleted_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id)"
+        "archived=1 AND eligible=1 AND starred=0 AND deleted_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM active_sessions a WHERE a.id=sessions.id) AND NOT EXISTS(SELECT 1 FROM inspection_sessions i WHERE i.id=sessions.id)"
     }
     private func isWritable(id: UUID) throws -> Bool {
         let check = try prepare("SELECT 1 FROM removed_sessions WHERE id=? UNION ALL SELECT 1 FROM sessions WHERE id=? AND deleted_at IS NOT NULL")
@@ -346,7 +352,7 @@ public final class TranscriptStore: @unchecked Sendable {
             throw StoreError(message: "Restore this session from Recently deleted before changing it, if it is still available.")
         }
     }
-    private func transaction<T>(_ body: () throws -> T) throws -> T {
+    func transaction<T>(_ body: () throws -> T) throws -> T {
         try execute("BEGIN IMMEDIATE")
         do {
             let result = try body()

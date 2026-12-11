@@ -49,10 +49,15 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     let draftClock = DraftCheckClock()
     let draftNow: (() -> TimeInterval)? = CommandLine.arguments.contains("--drafts-only") ? { draftClock.now } : nil
     let recoveryClock = RecoveryCheckClock()
-    let useRecoveryClock = CommandLine.arguments.contains("--recovery-only")
+    let useRecoveryClock = CommandLine.arguments.contains("--recovery-only") || CommandLine.arguments.contains("--search-only")
     let storageNow: @Sendable () -> Date = { useRecoveryClock ? recoveryClock.now() : Date() }
     let controller = AppController(defaults: defaults, storageRoot: popupStorageRoot, draftNow: draftNow, storageNow: storageNow)
     controller.start()
+    if CommandLine.arguments.contains("--search-only") {
+        try await checkSearch(controller,clock:recoveryClock)
+        print("PASS: Native popup integration checks complete")
+        return
+    }
     if CommandLine.arguments.contains("--recovery-only") {
         try await checkRecovery(controller, clock: recoveryClock)
         print("PASS: Native popup integration checks complete")
@@ -552,10 +557,13 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     terminal.terminalView.keyDown(with: escapeEvent(window: terminal.terminalView.window))
     try await awaitCondition("Escape reaches the foreground terminal program") { terminal.displayText.contains(" 27") }
     check(controller.popover.isShown, "Escape does not dismiss the popup")
-    let recorder = descendants(controller.content.view).compactMap { $0 as? NSButton }.first { $0.title == "Change shortcut…" }!
+    let recorder = descendants(controller.content.view).compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == "Change popup keyboard shortcut" }!
+    let shortcutTitle = recorder.title
     recorder.performClick(nil)
+    check(recorder.accessibilityValue() as? String == "Recording" && !controller.shortcuts.isRegistered,
+          "Recording suspends the popup hot key")
     recorder.keyDown(with: escapeEvent(window: recorder.window))
-    check(recorder.title == "Change shortcut…" && controller.popover.isShown, "Escape cancels shortcut recording without dismissal")
+    check(recorder.title == shortcutTitle && controller.popover.isShown, "Escape cancels shortcut recording without dismissal")
     check(controller.content.view.window?.firstResponder === terminal.terminalView, "Recording cancellation restores terminal focus")
     terminal.terminalView.selectAll(nil)
     terminal.terminalView.copy(terminal)

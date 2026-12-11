@@ -84,8 +84,16 @@ import Darwin
             let pid = session.pid
             let jobFile = root.appendingPathComponent("job")
             session.send(Array("/bin/sh -c 'echo $$ > \"\(jobFile.path)\"; exec sleep 30'\n".utf8))
-            try await waitUntil { FileManager.default.fileExists(atPath: jobFile.path) }
-            let jobPID = Int32(try String(contentsOf: jobFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))!
+            // Creation precedes the shell's write; wait for the published PID, not
+            // just the existence of a potentially empty file.
+            var publishedPID: Int32?
+            try await waitUntil {
+                guard let text = try? String(contentsOf: jobFile, encoding: .utf8),
+                      let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0 else { return false }
+                publishedPID = pid
+                return true
+            }
+            let jobPID = try XCTUnwrap(publishedPID)
             session.stop()
             try await waitUntil { session.isShutdownComplete }
             XCTAssertEqual(session.pid, 0)

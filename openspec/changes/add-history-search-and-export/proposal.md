@@ -4,7 +4,9 @@ Basic history can reopen work but cannot find text inside output or provide reta
 
 ## What Changes
 
-- Retained command/output searches find eligible archives; same-size details show retention, and selected or all retained output can be copied or exported without a shell.
+- Indexed fuzzy search finds eligible archives from retained commands/output using exact, prefix, abbreviation, and typo matching. Results rank by relevance with recency as a tie-breaker, show highlighted matching snippets beneath command titles, and load in internal batches behind one continuous list.
+- A separate Details action inspects retained colored output and retention within the same popup; Back restores History state, and inspection temporarily protects against expiry without extending its deadline.
+- Selected output and all retained output can be copied or exported without reopening archives. Live export captures current retained output, including running-command partial output, without interrupting work.
 - Complete only the requirements and tasks in this change; later roadmap features remain deferred.
 
 ## Dependencies and completion
@@ -29,4 +31,4 @@ None.
 
 ## Impact
 
-Planning only at present. Implementation affects the local native macOS app, tests, and build/run documentation. The repository currently has no application code or durable main specs; later capabilities assume earlier changes have been implemented and archived in sequence. Reconcile later deltas with the resulting main specs before applying them. Preserve kitty and user shell configuration.
+Implementation extends the existing native macOS app, SQLite transcript storage, and History interface, with corresponding tests and build/run documentation. Earlier capabilities are implemented and represented in the durable main specs, including the archived deletion-recovery prerequisite. Reconcile this change's deltas with those main specs and the current source before applying them. Preserve kitty and user shell configuration.

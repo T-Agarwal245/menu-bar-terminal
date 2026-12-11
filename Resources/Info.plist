@@ -4,6 +4,7 @@
     <key>CFBundleIdentifier</key><string>local.menubarterminal.app</string>
     <key>CFBundleName</key><string>Menu Bar Terminal</string>
     <key>CFBundleDisplayName</key><string>Menu Bar Terminal</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleExecutable</key><string>MenuBarTerminal</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>

@@ -15,5 +15,6 @@ Local upstream-file patches:
 - CharData.swift adds a display-only snapshotRGB color with resolved 16-bit channels.
 - Apple/AppleTerminalView.swift maps that color directly without consulting the fresh palette.
 - KittyPlaceholder.swift excludes snapshot colors from image-placeholder interpretation.
+- Mac/MacCaretView.swift bounds the caret blink to 10 seconds after the last cursor activity (focus, typing or output), then rests visible; Apple/AppleTerminalView.swift restarts it from updateCursorPosition. An idle popup no longer makes the window server composite every frame.
 
 The escape parser never creates snapshotRGB. These patches let one terminal buffer preserve saved colors exactly while accepting fresh shell output normally. Rebase these patches/additions and rerun transcript fixtures when upgrading.

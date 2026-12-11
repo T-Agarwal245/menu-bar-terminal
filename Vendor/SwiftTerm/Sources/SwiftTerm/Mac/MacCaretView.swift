@@ -90,14 +90,34 @@ class CaretView: NSView, CALayerDelegate {
         updateView ()
     }
     
+    /// Seconds a blinking caret keeps blinking after the last cursor activity
+    /// (focus, typing or output). It then rests visible, so an idle terminal
+    /// stops asking the window server to composite every frame.
+    static let blinkIdleTimeout: Double = 10
+    private static let blinkHalfPeriod: Double = 0.7
+
+    var isBlinking: Bool { layer?.animation(forKey: #keyPath (CALayer.opacity)) != nil }
+
+    /// Restarts a bounded blink after cursor activity; steady styles are untouched.
+    func noteCursorActivity () {
+        switch style {
+        case .blinkUnderline, .blinkBlock, .blinkBar:
+            guard !tracksFocus || (terminal?.hasFocus ?? true) else { return }
+            updateAnimation(to: true)
+        case .steadyBar, .steadyBlock, .steadyUnderline:
+            break
+        }
+    }
+
     func updateAnimation (to: Bool) {
         layer?.removeAllAnimations()
         self.layer?.opacity = 1
         if to {
             let anim = CABasicAnimation.init(keyPath: #keyPath (CALayer.opacity))
-            anim.duration = 0.7
+            anim.duration = Self.blinkHalfPeriod
             anim.autoreverses = true
-            anim.repeatCount = Float.infinity
+            // Finite: the caret settles at full opacity once the idle timeout passes.
+            anim.repeatCount = Float((Self.blinkIdleTimeout / (2 * Self.blinkHalfPeriod)).rounded(.up))
             anim.fromValue = NSNumber (floatLiteral: 1)
             anim.toValue = NSNumber (floatLiteral: 0)
             anim.timingFunction = CAMediaTimingFunction (name: .easeIn)

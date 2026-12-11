@@ -73,14 +73,31 @@ import TerminalCore
 
     private func updateStatus() {
         content.showActivity(terminal.statusText)
-        let symbol: String
-        if terminal.session.activity == .running { symbol = "terminal.fill" }
-        else if let result = terminal.unreadResult ?? (terminal.session.activity == .idle ? terminal.session.lastCommand?.exitStatus : nil) { symbol = result == 0 ? "checkmark.circle" : "exclamationmark.circle" }
-        else { symbol = "terminal" }
-        statusItem?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: terminal.statusText)
-        statusItem?.button?.image?.isTemplate = true
-        statusItem?.button?.title = terminal.keepIdle ? " K" : ""
-        statusItem?.length = terminal.keepIdle ? NSStatusItem.variableLength : NSStatusItem.squareLength
+        // Plain icon by default. A tick or warning only for work that finished
+        // while the popup was closed; colour shows running work and Keep idle.
+        let symbol: String, tint: NSColor?
+        if terminal.session.activity == .running {
+            symbol = "terminal.fill"; tint = .controlAccentColor
+        } else if let result = terminal.unreadResult {
+            symbol = result == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
+            tint = result == 0 ? .systemGreen : .systemRed
+        } else if terminal.keepIdle {
+            symbol = "terminal.fill"; tint = .systemOrange
+        } else {
+            symbol = "terminal"; tint = nil
+        }
+        let base = NSImage(systemSymbolName: symbol, accessibilityDescription: terminal.statusText)
+        if let tint {
+            // A white glyph on a coloured fill stays legible on light and dark menu bars.
+            let image = base?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: symbol.hasPrefix("terminal") ? [tint] : [.white, tint]))
+            image?.isTemplate = false
+            statusItem?.button?.image = image
+        } else {
+            base?.isTemplate = true
+            statusItem?.button?.image = base
+        }
+        statusItem?.button?.title = ""
+        statusItem?.length = NSStatusItem.squareLength
         statusItem?.button?.toolTip = terminal.statusText
         statusItem?.button?.setAccessibilityLabel(terminal.statusText)
     }
@@ -149,8 +166,8 @@ import TerminalCore
             guard let self else { return }
             Task {
                 do {
-                    let items = try await persistence.history(excluding: terminal.logicalIdentity)
-                    if let first = items.first { activateArchive(first.id) }
+                    let page = try await persistence.searchHistory("", excluding: terminal.logicalIdentity, limit:1)
+                    if let first = page.results.first { activateArchive(first.session.id) }
                 } catch { content.showSessionError(error.localizedDescription) }
             }
         }
@@ -183,6 +200,15 @@ import TerminalCore
         content.onDeleteAllArchives = { [weak self] recoverable in
             self?.mutateHistory { [weak self] in try await self?.persistence.deleteAllArchives(recoverable: recoverable) }
         }
+        content.onSearch = { [weak self] _ in self?.requestSearch() }
+        content.onMoreHistory = { [weak self] in self?.loadMoreHistory() }
+        content.onDetails = { [weak self] id in self?.inspectArchive(id) }
+        content.onLeaveDetails = { [weak self] in self?.endDetailsInspection() }
+        terminal.onDetailsPresentation = { [weak self] in self?.updateDetailsPresentation() }
+        content.onExportTracking = { [weak self] tracking in
+            guard let self else { return }
+            if tracking { removeDismissalMonitors() } else if popover.isShown { installDismissalMonitors() }
+        }
         content.onSelectArchive = { [weak self] id in self?.activateArchive(id) }
         terminal.onHistoryChanged = { [weak self] in self?.refreshHistory() }
         terminal.onNotice = { [weak self] text in self?.content.showNotice(text) }
@@ -199,6 +225,16 @@ import TerminalCore
         }
         content.onQuit = { [weak self] in self?.requestQuitFromPopup() }
         content.onShortcut = { [weak self] shortcut in self?.changeShortcut(shortcut) }
+        // While recording, the hot key must not fire, or pressing the current
+        // shortcut would close the popup instead of being recorded.
+        content.onShortcutRecording = { [weak self] recording in
+            guard let self else { return }
+            if recording { shortcuts.stop() }
+            else if !shortcuts.isRegistered {
+                do { try shortcuts.start(); content.showShortcut(shortcuts.current) }
+                catch { content.showShortcut(shortcuts.current, error: error.localizedDescription) }
+            }
+        }
         registrar.onPress = { [weak self] in self?.togglePopup() }
         do {
             try shortcuts.start()
@@ -234,7 +270,7 @@ import TerminalCore
     @objc public func togglePopup() {
         lifecycleLog.notice("Toggle received active=\(NSApp.isActive) shown=\(self.popover.isShown) pending=\(self.pendingShow)")
         // Repeated input while macOS is preparing the anchor must not cancel opening.
-        if pendingShow { return }
+        if pendingShow || content.isExporting { return }
         if popover.isShown { closePopup(restoringFocus: true) } else { showPopup() }
     }
 
@@ -260,15 +296,7 @@ import TerminalCore
         guard pendingShow, presentationTask == nil else { return }
         presentationTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            if content.isShowingHistory {
-                do {
-                    let items = try await persistence.historyContents(excluding: terminal.logicalIdentity)
-                    content.updateHistory(items.archives, recentlyDeleted: items.recentlyDeleted)
-                } catch {
-                    content.updateHistory([])
-                    content.showSessionError(error.localizedDescription)
-                }
-            }
+            if content.isShowingHistory { refreshHistory() }
             // Status items can exist before their system-owned anchor is ready.
             // Retry only this user request, for at most one second; never poll at idle.
             for attempt in 0..<40 {
@@ -323,12 +351,14 @@ import TerminalCore
         historyPresentationRequested = false
         content.cancelConfirmation()
         content.cancelHistoryActions()
+        endDetailsInspection()
         cancelPresentation()
         restoreFocusOnClose = restoringFocus
         popover.performClose(nil)
     }
 
     public func popoverDidClose(_ notification: Notification) {
+        endDetailsInspection()
         content.cancelHistoryActions()
         removeDismissalMonitors()
         if !quitting { terminal.saveOnHide() }
@@ -344,6 +374,8 @@ import TerminalCore
             try shortcuts.update(shortcut)
             content.showShortcut(shortcuts.current)
         } catch {
+            // Keep the previous shortcut working if the new one is rejected.
+            if !shortcuts.isRegistered { try? shortcuts.start() }
             content.showShortcut(shortcuts.current, error: error.localizedDescription)
         }
         content.focusInitialControl()
@@ -354,6 +386,7 @@ import TerminalCore
 
     private func installDismissalMonitors() {
         removeDismissalMonitors()
+        guard !content.isExporting else { return }
         outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.closePopup(restoringFocus: false) }
         }
@@ -408,24 +441,92 @@ import TerminalCore
             refreshHistory()
         }
     }
-    public func refreshHistory(show: Bool = false) {
+    private var searchTask: Task<Void,Never>?
+    private var loadingMoreHistory = false
+    private var inspectingID: UUID?
+    private var inspectionGeneration = 0
+    private var isLoadingDetails = false
+    private func requestSearch() {
+        searchTask?.cancel()
+        historyRefreshGeneration += 1
+        searchTask = Task { [weak self] in
+            do { try await Task.sleep(for:.milliseconds(150)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            refreshHistory(reset:true)
+        }
+    }
+    public func refreshHistory(show: Bool = false, reset: Bool = false) {
         if show { historyPresentationRequested = true }
         historyRefreshGeneration += 1
-        let generation = historyRefreshGeneration
+        let generation = historyRefreshGeneration, query = content.historyQuery
+        let desired = reset ? 40 : max(40,content.historyItems.count)
         Task {
             do {
                 let identity = terminal.logicalIdentity
-                let items = try await persistence.historyContents(excluding: identity)
-                guard generation == historyRefreshGeneration else { return }
-                if terminal.logicalIdentity == identity {
-                    content.updateHistory(items.archives, recentlyDeleted: items.recentlyDeleted)
-                    if historyPresentationRequested {
-                        historyPresentationRequested = false
-                        content.showHistory()
-                    }
-                } else { refreshHistory(show: show) }
+                var results: [HistoryResult] = [], more = true
+                while results.count < desired && more {
+                    let page = try await persistence.searchHistory(query,excluding:identity,offset:results.count,limit:min(40,desired-results.count))
+                    guard generation == historyRefreshGeneration, query == content.historyQuery, terminal.logicalIdentity == identity else { return }
+                    results += page.results; more = page.hasMore
+                }
+                let availability = try await persistence.historyAvailability(excluding:identity)
+                let recovery = try await persistence.recoveryMetadata(excluding:identity)
+                guard generation == historyRefreshGeneration, query == content.historyQuery, terminal.logicalIdentity == identity else { return }
+                content.historyAvailability = (any:availability.0,unstarred:availability.1)
+                content.updateSearchPage(HistoryPage(results:results,hasMore:more),append:false,recentlyDeleted:recovery)
+                if historyPresentationRequested {
+                    historyPresentationRequested = false; content.showHistory()
+                }
+            } catch {
+                guard generation == historyRefreshGeneration, query == content.historyQuery else { return }
+                content.showSessionError(error.localizedDescription)
             }
-            catch { content.showSessionError(error.localizedDescription) }
+        }
+    }
+    private func loadMoreHistory() {
+        guard !loadingMoreHistory, content.hasMoreHistory else { return }
+        loadingMoreHistory = true
+        let generation = historyRefreshGeneration, query = content.historyQuery, identity = terminal.logicalIdentity
+        let offset = content.historyItems.count
+        Task {
+            defer { loadingMoreHistory = false }
+            do {
+                let page = try await persistence.searchHistory(query,excluding:identity,offset:offset)
+                guard generation == historyRefreshGeneration, query == content.historyQuery, identity == terminal.logicalIdentity else { return }
+                content.updateSearchPage(page,append:true)
+            } catch {
+                guard generation == historyRefreshGeneration, query == content.historyQuery else { return }
+                content.showSessionError(error.localizedDescription)
+            }
+        }
+    }
+    public func inspectArchive(_ id: UUID) {
+        guard !isLoadingDetails, inspectingID == nil, content.isShowingHistory, popover.isShown else { return }
+        isLoadingDetails = true
+        inspectionGeneration += 1
+        let generation = inspectionGeneration
+        Task {
+            defer { isLoadingDetails = false }
+            do {
+                let (value,snapshot) = try await persistence.inspectArchive(id)
+                guard generation == inspectionGeneration, content.isShowingHistory, popover.isShown else {
+                    await persistence.endInspection(id); return
+                }
+                inspectingID = id; content.showDetails(value,snapshot:snapshot)
+                updateDetailsPresentation()
+            } catch { content.showSessionError(error.localizedDescription) }
+        }
+    }
+    private func updateDetailsPresentation() {
+        content.updateDetailsCountdown()
+        terminal.detailsPresentationDate = content.isShowingDetails ? Date().addingTimeInterval(1) : nil
+    }
+    private func endDetailsInspection() {
+        inspectionGeneration += 1
+        terminal.detailsPresentationDate = nil
+        if let id = inspectingID {
+            inspectingID = nil
+            Task { await persistence.endInspection(id); refreshHistory() }
         }
     }
 
@@ -442,7 +543,10 @@ import TerminalCore
                 guard terminal.session.identity == identity, !quitting,
                       !terminal.isReplacing, !terminal.isSavingTransition else { return }
                 offerArchive(target, identity: identity)
-            } catch { content.showSessionError("Could not open saved session: " + error.localizedDescription) }
+            } catch {
+                if inspectingID == id { content.leaveDetails() }
+                content.showSessionError("Could not open saved session: " + error.localizedDescription)
+            }
         }
     }
 
@@ -461,7 +565,6 @@ import TerminalCore
                 : "Attached work will stop and unsubmitted input will be discarded. Nothing from this session will be archived because no command has completed. Its command, metadata, partial output, and shutdown output will be discarded. Explicitly detached work can continue."
             content.showConfirmation(title: "Open saved session?", detail: detail, action: "Open session") { [weak self] approved in
                 guard let self else { return }
-                content.showTerminal()
                 guard approved, session.identity == identity, !quitting else { return }
                 session.refreshActivity()
                 if session.activity != activity || session.currentCommand != command || persistence.capturedCompletions != completions {
@@ -484,7 +587,10 @@ import TerminalCore
                 if terminal.lastError == nil && terminal.lastNotice == nil && used {
                     content.showNotice("The previous session was archived before opening this session.")
                 }
-            } catch { content.showSessionError("Could not switch sessions: " + error.localizedDescription) }
+            } catch {
+                if content.isShowingDetails { content.leaveDetails() }
+                content.showSessionError("Could not switch sessions: " + error.localizedDescription)
+            }
         }
     }
 

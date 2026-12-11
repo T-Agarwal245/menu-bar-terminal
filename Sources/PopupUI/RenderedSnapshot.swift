@@ -4,7 +4,7 @@ import SwiftTerm
 /// Output-only boundary: no terminal controls, shell identity, jobs or environment.
 public struct RenderedSnapshot: Equatable, Sendable, Codable {
     public static let rowLimit = 2_000
-    public struct RGB: Equatable, Sendable, Codable {
+    public struct RGB: Hashable, Sendable, Codable {
         public let red, green, blue: UInt16
         public init(red: UInt16, green: UInt16, blue: UInt16) {
             self.red = red; self.green = green; self.blue = blue

@@ -1,6 +1,6 @@
 # Menu Bar Terminal — Kanban
 
-The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; increments 01–11 are **Archived**, and increments 12–13 remain **Backlog**. Planning completion does not mean implementation completion.
+The original single change has been replaced by 13 ordered increments. The popup foundation, interactive terminal, and shell job tracking are **Archived**; increments 01–11 are **Archived**, and increment 12 is **Done** and awaits archival, and increment 13 remains **Backlog**. Planning completion does not mean implementation completion.
 
 [Roadmap, dependencies, and original-scope coverage](docs/planning/README.md) · [Original plan reference](docs/planning/original-build-menu-bar-terminal/proposal.md)
 
@@ -19,7 +19,7 @@ The original single change has been replaced by 13 ordered increments. The popup
 | 09 | [preserve-drafts-and-grace-period](openspec/changes/archive/2026-10-20-preserve-drafts-and-grace-period/tasks.md) | automate-idle-session-lifecycle | 0 | Archived |
 | 10 | [add-stars-and-archive-expiry](openspec/changes/archive/2026-10-20-add-stars-and-archive-expiry/tasks.md) | preserve-drafts-and-grace-period | 0 | Archived |
 | 11 | [add-archive-deletion-recovery](openspec/changes/archive/2026-10-20-add-archive-deletion-recovery/tasks.md) | add-stars-and-archive-expiry | 0 | Archived |
-| 12 | [add-history-search-and-export](openspec/changes/add-history-search-and-export/tasks.md) | add-archive-deletion-recovery | 5 | Backlog |
+| 12 | [add-history-search-and-export](openspec/changes/add-history-search-and-export/tasks.md) | add-archive-deletion-recovery | 0 | Done |
 | 13 | [verify-and-package-menu-bar-terminal](openspec/changes/verify-and-package-menu-bar-terminal/tasks.md) | add-history-search-and-export | 5 | Backlog |
 
 ## Status guide
@@ -29,4 +29,4 @@ The original single change has been replaced by 13 ordered increments. The popup
 - **Review / verification:** implementation exists; acceptance checks remain.
 - **Done:** implementation and specified verification pass; archive before dependent work begins.
 
-Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Persistence is implemented, verified, and archived. History, automatic idle lifecycle, and draft preservation are also implemented, verified, and archived. Stars and archive expiry are implemented, verified, and archived. Archive deletion recovery is implemented, verified, and archived. Continue with add-history-search-and-export.
+Keep this manual board and the per-change checklists in sync. The popup foundation and interactive terminal are complete. Job tracking is complete and archived. Persistence is implemented, verified, and archived. History, automatic idle lifecycle, and draft preservation are also implemented, verified, and archived. Stars and archive expiry are implemented, verified, and archived. Archive deletion recovery is implemented, verified, and archived. History search, Details, and export are implemented and verified. Archive add-history-search-and-export before starting final verification and packaging.

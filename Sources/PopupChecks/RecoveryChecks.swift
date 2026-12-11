@@ -30,6 +30,10 @@ final class RecoveryCheckClock: @unchecked Sendable {
         if !controller.popover.isShown { controller.showPopup() }
         return terminal.session.promptInputEmpty == true && controller.popover.isShown
     }
+    // This fixture exercises recovery controls. Keep real desktop clicks from
+    // cancelling its inline bulk choice; dedicated popup checks own dismissal.
+    content.onSessionMenuTracking?(true)
+    defer { content.onSessionMenuTracking?(false) }
     let size = controller.popover.contentSize, pid = terminal.session.pid, identity = terminal.session.identity
     func button(_ id: String) throws -> NSButton {
         guard let button = descendants(content.view).compactMap({ $0 as? NSButton }).first(where: { $0.identifier?.rawValue == id }) else {
