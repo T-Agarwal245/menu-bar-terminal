@@ -30,6 +30,7 @@ Requires macOS 13 or newer.
 | Browse saved sessions | **History** (search at the top; **Details** to inspect, **Reopen** to continue) |
 | Continue the latest archive | **Reopen last** |
 | Copy or export output | **More…** → **Copy all output** / **Export text…** |
+| Open automatically at login | **More…** → **Open at Login** |
 | Quit | **Quit** in the popup, or **Command–Q** |
 
 Saved sessions live in `~/Library/Application Support/MenuBarTerminal/`, readable only by you. Nothing leaves your Mac.

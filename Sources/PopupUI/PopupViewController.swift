@@ -105,6 +105,7 @@ import TerminalCore
     private let starButton = NSButton(title: "Star", target: nil, action: nil)
     private let overflowButton = NSPopUpButton(frame: .zero, pullsDown: true)
     private var discardMenuItem: NSMenuItem?
+    private var openAtLoginMenuItem: NSMenuItem?
     private var historyStars: [NSButton: UUID] = [:]
     private var historyDeletes: [NSButton: UUID] = [:]
     public var onSessionMenuTracking: ((Bool) -> Void)?
@@ -315,6 +316,11 @@ import TerminalCore
         discard.image = PopupStyle.symbol("xmark.bin", "Close without saving")
         overflowButton.menu?.addItem(discard)
         discardMenuItem = discard
+        overflowButton.menu?.addItem(.separator())
+        let login = NSMenuItem(title: "Open at Login", action: #selector(toggleOpenAtLogin), keyEquivalent: "")
+        login.target = self
+        overflowButton.menu?.addItem(login)
+        openAtLoginMenuItem = login
         overflowButton.setAccessibilityLabel("Session actions")
         overflowButton.setContentHuggingPriority(.required, for: .horizontal)
 
@@ -706,10 +712,15 @@ import TerminalCore
         if view.window != nil { terminal?.openTerminal(); terminal?.attach(to: terminalContainer); terminal?.focus() }
     }
     public func menuWillOpen(_ menu: NSMenu) {
+        openAtLoginMenuItem?.state = LoginItem.isEnabled ? .on : .off
         isTrackingSessionMenu = true; onSessionMenuTracking?(true)
     }
     public func menuDidClose(_ menu: NSMenu) {
         isTrackingSessionMenu = false; onSessionMenuTracking?(false)
+    }
+    @objc private func toggleOpenAtLogin() {
+        if let message = LoginItem.setEnabled(!LoginItem.isEnabled) { showNotice(message) }
+        openAtLoginMenuItem?.state = LoginItem.isEnabled ? .on : .off
     }
     @objc private func toggleStar() {
         guard let terminal else { return }
