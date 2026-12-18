@@ -103,7 +103,9 @@ import SwiftTerm
     override func draw(_ dirtyRect: NSRect) {
         guard hostsTerminal else { return }
         NSColor.textBackgroundColor.setFill()
-        dirtyRect.fill()
+        // Apps linked on the macOS 14 SDK or later do not clip views to their
+        // bounds, so dirtyRect can reach past them and paint over the toolbar.
+        dirtyRect.intersection(bounds).fill()
     }
     override func didAddSubview(_ subview: NSView) { super.didAddSubview(subview); needsDisplay = true }
     override func willRemoveSubview(_ subview: NSView) { super.willRemoveSubview(subview); needsDisplay = true }
@@ -218,6 +220,6 @@ import SwiftTerm
     override func draw(_ dirtyRect: NSRect) {
         (style == .warning ? NSColor.systemOrange.withAlphaComponent(0.08)
                            : NSColor.quaternaryLabelColor.withAlphaComponent(0.06)).setFill()
-        if rounded { NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill() } else { dirtyRect.fill() }
+        if rounded { NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill() } else { dirtyRect.intersection(bounds).fill() }
     }
 }
