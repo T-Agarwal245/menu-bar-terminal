@@ -17,6 +17,14 @@ import TerminalCore
     public var confirmQuit: (() -> Bool)?
     public var terminationReply: ((Bool) -> Void)?
     public var confirmNewSession: (() -> Bool)?
+    /// Set by the app when an updater is available; adds "Check for Updates…" to the menus.
+    public var checkForUpdates: (() -> Void)? {
+        didSet {
+            content.onCheckForUpdates = checkForUpdates == nil ? nil : { [weak self] in self?.checkForUpdatesNow() }
+            checkForUpdatesMenuItem?.isHidden = checkForUpdates == nil
+        }
+    }
+    private var checkForUpdatesMenuItem: NSMenuItem?
     private var decidingReplacement = false
     private var loadingArchive = false
     private var decidingQuit = false
@@ -251,6 +259,11 @@ import TerminalCore
         let menu = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Menu Bar Terminal")
+        let updates = appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdatesNow), keyEquivalent: "")
+        updates.target = self
+        updates.isHidden = checkForUpdates == nil
+        checkForUpdatesMenuItem = updates
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Menu Bar Terminal", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         menu.addItem(appItem)
@@ -265,6 +278,14 @@ import TerminalCore
         editItem.submenu = edit
         menu.addItem(editItem)
         NSApp.mainMenu = menu
+    }
+
+    /// Closes the popup first so the updater's window is not hidden behind it.
+    @objc public func checkForUpdatesNow() {
+        guard let checkForUpdates else { return }
+        if popover.isShown { closePopup(restoringFocus: false) }
+        NSApp.activate(ignoringOtherApps: true)
+        checkForUpdates()
     }
 
     @objc public func togglePopup() {

@@ -1,0 +1,117 @@
+# Builds Menu Bar Terminal when a GitHub release is published, signs the update
+# with the Sparkle EdDSA key, and attaches the DMG, the update zip and
+# appcast.xml to that release. The app reads the appcast from
+# https://github.com/T-Agarwal245/menu-bar-terminal/releases/latest/download/appcast.xml
+#
+# Needs, under Settings > Secrets and variables > Actions:
+#   secret   SPARKLE_PRIVATE_KEY  the private key exported by Sparkle's generate_keys -x
+#   variable SPARKLE_PUBLIC_KEY   the public key printed by generate_keys
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to rebuild, such as v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  # Keep in step with the Sparkle version in Package.swift.
+  SPARKLE_VERSION: "2.11.0"
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check signing settings
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: |
+          if [[ -z "$SPARKLE_PRIVATE_KEY" ]]; then echo "::error::Add the SPARKLE_PRIVATE_KEY repository secret first."; exit 1; fi
+          if [[ -z "$SPARKLE_PUBLIC_KEY" ]]; then echo "::error::Add the SPARKLE_PUBLIC_KEY repository variable first."; exit 1; fi
+          if [[ ! "$TAG" =~ ^v?[0-9]+(\.[0-9]+){1,2}$ ]]; then echo "::error::Release tag must look like v1.2.3, got '$TAG'."; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Download Sparkle tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          curl -sSLf "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz" \
+            | tar -xJ -C "$RUNNER_TEMP/sparkle" ./bin
+          echo "SIGN_UPDATE=$RUNNER_TEMP/sparkle/bin/sign_update" >> "$GITHUB_ENV"
+
+      - name: Build app and disk image
+        env:
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: |
+          version="${TAG#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          MARKETING_VERSION="$version" scripts/make-dmg.sh
+          app="build/Menu Bar Terminal.app"
+          /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Menu-Bar-Terminal-$version.zip"
+          ls -l dist
+
+      - name: Sign update and write appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          zip="dist/Menu-Bar-Terminal-$VERSION.zip"
+          attributes="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - "$zip")"
+          export SIGNATURE="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' <<< "$attributes")"
+          export LENGTH="$(sed -n 's/.*length="\([^"]*\)".*/\1/p' <<< "$attributes")"
+          if [[ -z "$SIGNATURE" || -z "$LENGTH" ]]; then echo "::error::sign_update did not return a signature."; exit 1; fi
+          export NOTES="$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)"
+          export PUB_DATE="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+          python3 - <<'PY'
+          import os
+          from xml.sax.saxutils import escape
+          env = os.environ
+          repo, tag, version = env["REPO"], env["TAG"], env["VERSION"]
+          url = f"https://github.com/{repo}/releases/download/{tag}/Menu-Bar-Terminal-{version}.zip"
+          notes = escape(env.get("NOTES", "").strip() or f"Menu Bar Terminal {version}")
+          xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Menu Bar Terminal</title>
+              <link>https://github.com/{repo}</link>
+              <item>
+                <title>Version {escape(version)}</title>
+                <pubDate>{env["PUB_DATE"]}</pubDate>
+                <sparkle:version>{escape(version)}</sparkle:version>
+                <sparkle:shortVersionString>{escape(version)}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+                <sparkle:fullReleaseNotesLink>https://github.com/{repo}/releases/tag/{escape(tag)}</sparkle:fullReleaseNotesLink>
+                <description sparkle:format="markdown">{notes}</description>
+                <enclosure url="{escape(url)}" length="{env["LENGTH"]}" type="application/octet-stream" sparkle:edSignature="{env["SIGNATURE"]}"/>
+              </item>
+            </channel>
+          </rss>
+          """
+          open("dist/appcast.xml", "w").write(xml)
+          PY
+          cat dist/appcast.xml
+
+      - name: Upload to the release
+        run: |
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            "dist/Menu-Bar-Terminal-$VERSION.dmg" \
+            "dist/Menu-Bar-Terminal-$VERSION.zip" \
+            dist/appcast.xml

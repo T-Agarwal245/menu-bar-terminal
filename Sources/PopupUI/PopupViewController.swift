@@ -106,6 +106,11 @@ import TerminalCore
     private let overflowButton = NSPopUpButton(frame: .zero, pullsDown: true)
     private var discardMenuItem: NSMenuItem?
     private var openAtLoginMenuItem: NSMenuItem?
+    private var checkForUpdatesMenuItem: NSMenuItem?
+    /// When nil, the "Check for Updates…" item stays hidden.
+    public var onCheckForUpdates: (() -> Void)? {
+        didSet { checkForUpdatesMenuItem?.isHidden = onCheckForUpdates == nil }
+    }
     private var historyStars: [NSButton: UUID] = [:]
     private var historyDeletes: [NSButton: UUID] = [:]
     public var onSessionMenuTracking: ((Bool) -> Void)?
@@ -321,6 +326,12 @@ import TerminalCore
         login.target = self
         overflowButton.menu?.addItem(login)
         openAtLoginMenuItem = login
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updates.target = self
+        updates.image = PopupStyle.symbol("arrow.down.circle", "Check for Updates")
+        updates.isHidden = onCheckForUpdates == nil
+        overflowButton.menu?.addItem(updates)
+        checkForUpdatesMenuItem = updates
         overflowButton.setAccessibilityLabel("Session actions")
         overflowButton.setContentHuggingPriority(.required, for: .horizontal)
 
@@ -722,6 +733,7 @@ import TerminalCore
         if let message = LoginItem.setEnabled(!LoginItem.isEnabled) { showNotice(message) }
         openAtLoginMenuItem?.state = LoginItem.isEnabled ? .on : .off
     }
+    @objc private func checkForUpdates() { onCheckForUpdates?() }
     @objc private func toggleStar() {
         guard let terminal else { return }
         let value = starButton.state == .on

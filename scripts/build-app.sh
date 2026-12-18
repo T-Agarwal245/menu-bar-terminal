@@ -16,6 +16,34 @@ mkdir -p "$bundle/Contents/Resources"
 cp -Rf "$binary_dir/SwiftTerm_SwiftTerm.bundle" "$bundle/Contents/Resources/"
 cp "$binary_dir/MenuBarTerminal" "$bundle/Contents/MacOS/MenuBarTerminal"
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
+
+# Sparkle ships as a prebuilt framework; it must sit in Contents/Frameworks.
+sparkle="$binary_dir/Sparkle.framework"
+if [[ ! -d "$sparkle" ]]; then
+    sparkle="$(find "$project_dir/.build/artifacts" -path '*macos*/Sparkle.framework' -maxdepth 6 -type d | head -1)"
+fi
+if [[ -z "$sparkle" || ! -d "$sparkle" ]]; then
+    echo "Sparkle.framework was not found in the build output" >&2
+    exit 1
+fi
+mkdir -p "$bundle/Contents/Frameworks"
+rm -rf "$bundle/Contents/Frameworks/Sparkle.framework"
+ditto "$sparkle" "$bundle/Contents/Frameworks/Sparkle.framework"
+if ! otool -l "$bundle/Contents/MacOS/MenuBarTerminal" | grep -q "@executable_path/../Frameworks"; then
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$bundle/Contents/MacOS/MenuBarTerminal"
+fi
+
+# Optional release settings. MARKETING_VERSION sets both version keys, since
+# Sparkle compares CFBundleVersion. SPARKLE_PUBLIC_KEY turns on update checks.
+plist="$bundle/Contents/Info.plist"
+if [[ -n "${MARKETING_VERSION:-}" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $MARKETING_VERSION" "$plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $MARKETING_VERSION" "$plist"
+fi
+if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
+    /usr/libexec/PlistBuddy -c "Delete :SUPublicEDKey" "$plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $SPARKLE_PUBLIC_KEY" "$plist"
+fi
 cp Resources/AppIcon.icns "$bundle/Contents/Resources/AppIcon.icns"
 /usr/bin/codesign --force --sign - "$bundle"
 /usr/bin/codesign --verify --strict "$bundle"

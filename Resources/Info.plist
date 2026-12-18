@@ -24,5 +24,7 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/T-Agarwal245/menu-bar-terminal/releases/latest/download/appcast.xml</string>
 </dict>
 </plist>

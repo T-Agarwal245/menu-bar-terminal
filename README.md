@@ -31,15 +31,16 @@ Requires macOS 13 or newer.
 | Continue the latest archive | **Reopen last** |
 | Copy or export output | **More…** → **Copy all output** / **Export text…** |
 | Open automatically at login | **More…** → **Open at Login** |
+| Update to the latest release | **More…** → **Check for Updates…** |
 | Quit | **Quit** in the popup, or **Command–Q** |
 
-Saved sessions live in `~/Library/Application Support/MenuBarTerminal/`, readable only by you. Nothing leaves your Mac.
+Saved sessions live in `~/Library/Application Support/MenuBarTerminal/`, readable only by you. Nothing leaves your Mac. The only network request is the update check, which reads `appcast.xml` from this repository's latest GitHub release.
 
 The full behavior reference, covering when sessions are archived, drafts, retention, deletion recovery and failure handling, is in [docs/behavior.md](docs/behavior.md).
 
 ## Build from source
 
-Requires Xcode with Swift 6.0 or newer. All dependencies are in the repository, so no download is needed.
+Requires Xcode with Swift 6.0 or newer. SwiftTerm is vendored in the repository; Sparkle, the updater, is downloaded by Swift Package Manager on the first build.
 
 ```sh
 scripts/build-app.sh          # builds build/Menu Bar Terminal.app (release, ad hoc signed)
@@ -48,6 +49,22 @@ scripts/make-dmg.sh           # builds dist/Menu-Bar-Terminal-<version>.dmg
 ```
 
 Run only one copy at a time, so two copies don't compete for the global shortcut.
+
+Local builds have no update key, so **Check for Updates…** is hidden in them.
+
+## Releasing
+
+Publishing a GitHub release whose tag looks like `v0.2.0` runs [.github/workflows/release.yml](.github/workflows/release.yml). It builds the app with that version, signs the update zip with the Sparkle key, and attaches `Menu-Bar-Terminal-<version>.dmg`, `Menu-Bar-Terminal-<version>.zip` and `appcast.xml` to the release. Installed copies find it through `releases/latest/download/appcast.xml`, so pre-releases are not offered as updates.
+
+One-time setup, on your Mac:
+
+1. Download the Sparkle tools: `mkdir -p /tmp/sparkle && curl -L https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-2.11.0.tar.xz | tar -xJ -C /tmp/sparkle`
+2. `/tmp/sparkle/bin/generate_keys` creates the key in your login Keychain and prints the public key.
+3. `/tmp/sparkle/bin/generate_keys -x /tmp/sparkle-private-key` exports the private key to a file.
+4. In the repository on GitHub, under **Settings → Secrets and variables → Actions**, add the secret `SPARKLE_PRIVATE_KEY` with the contents of that file, and the variable `SPARKLE_PUBLIC_KEY` with the public key.
+5. Delete `/tmp/sparkle-private-key`. The Keychain keeps the key; never commit it.
+
+The Sparkle version in `Package.swift` and `SPARKLE_VERSION` in the workflow must match.
 
 ## Tests
 
