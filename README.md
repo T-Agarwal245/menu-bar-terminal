@@ -25,6 +25,7 @@ Requires macOS 13 or newer.
 | Action | How |
 |---|---|
 | Open or hide the terminal | **Control–Option–Space**, or click the menu bar icon |
+| Keep the popup open when clicking elsewhere | **Pin** (the pin icon next to **Quit**); click it again to unpin |
 | Change the shortcut | Click the shortcut button in the popup's status bar, then press a new combination |
 | Start a fresh shell | **New session** |
 | Browse saved sessions | **History** (search at the top; **Details** to inspect, **Reopen** to continue) |

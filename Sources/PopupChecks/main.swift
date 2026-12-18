@@ -601,7 +601,19 @@ let popupStorageRoot = FileManager.default.temporaryDirectory.appendingPathCompo
     let outsideClick = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 10, y: 10),
         modifierFlags: [], timestamp: 0, windowNumber: outside.windowNumber,
         context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    let pin = descendants(controller.content.view).compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == "Pin popup open" }!
+    check(!controller.content.isPinned, "The popup starts unpinned")
+    pin.performClick(nil)
+    check(controller.content.isPinned, "The pin button pins the popup")
     NSApp.postEvent(outsideClick, atStart: false)
+    try await Task.sleep(for: .milliseconds(300))
+    check(controller.popover.isShown, "A pinned popup stays open after an outside-window click")
+    pin.performClick(nil)
+    check(!controller.content.isPinned, "The pin button unpins the popup")
+    let secondClick = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 10, y: 10),
+        modifierFlags: [], timestamp: 0, windowNumber: outside.windowNumber,
+        context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    NSApp.postEvent(secondClick, atStart: false)
     try await awaitCondition("An outside-window click dismisses the popup") { !controller.popover.isShown }
     outside.close()
     let freshIdentity = terminal.session.identity

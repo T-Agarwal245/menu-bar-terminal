@@ -134,6 +134,12 @@ import TerminalCore
     private let newSessionButton = NSButton(title: "New session", target: nil, action: nil)
     public var onQuit: (() -> Void)?
     private let quitButton = NSButton(title: "Quit", target: nil, action: nil)
+    private let pinButton = NSButton(title: "Pin", target: nil, action: nil)
+    /// While pinned, clicking outside the popup leaves it open.
+    public var isPinned: Bool {
+        get { pinButton.state == .on }
+        set { pinButton.state = newValue ? .on : .off; PopupStyle.refreshToggle(pinButton) }
+    }
     private let recorder = ShortcutRecorder(title: "", target: nil, action: nil)
     private let message = NSTextField(wrappingLabelWithString: "")
     private let activityLabel = NSTextField(labelWithString: "Starting shell integration.")
@@ -335,6 +341,10 @@ import TerminalCore
         overflowButton.setAccessibilityLabel("Session actions")
         overflowButton.setContentHuggingPriority(.required, for: .horizontal)
 
+        PopupStyle.toolbarToggle(pinButton, symbol: "pin", onSymbol: "pin.fill", tip: "Pin: keep the popup open when you click outside it")
+        pinButton.target = self; pinButton.action = #selector(togglePin)
+        pinButton.setAccessibilityLabel("Pin popup open")
+
         PopupStyle.toolbarButton(quitButton, symbol: "power", tip: "Quit Menu Bar Terminal")
         quitButton.target = self; quitButton.action = #selector(quitApp)
         quitButton.setAccessibilityLabel("Quit Menu Bar Terminal")
@@ -347,7 +357,7 @@ import TerminalCore
         toolbarDivider.widthAnchor.constraint(equalToConstant: 1).isActive = true
         let toolbarSpacer = NSView()
         toolbarSpacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        let toolbar = NSStackView(views: [modeControl, toolbarSpacer, sessionGroup, toolbarDivider, quitButton])
+        let toolbar = NSStackView(views: [modeControl, toolbarSpacer, sessionGroup, toolbarDivider, pinButton, quitButton])
         toolbar.spacing = 8
         toolbar.alignment = .centerY
         toolbar.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 10)
@@ -787,6 +797,7 @@ import TerminalCore
         let recoverable = bulkRecoveryEnabled
         cancelBulkDeletion(); onDeleteAllArchives?(recoverable)
     }
+    @objc private func togglePin() { PopupStyle.refreshToggle(pinButton) }
     @objc private func toggleKeepIdle() {
         terminal?.keepIdle = keepIdleButton.state == .on
         PopupStyle.refreshToggle(keepIdleButton)

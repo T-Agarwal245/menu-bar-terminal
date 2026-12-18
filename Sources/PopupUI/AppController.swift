@@ -409,11 +409,14 @@ import TerminalCore
         removeDismissalMonitors()
         guard !content.isExporting else { return }
         outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closePopup(restoringFocus: false) }
+            MainActor.assumeIsolated {
+                guard let self, !self.content.isPinned else { return }
+                self.closePopup(restoringFocus: false)
+            }
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.content.isPinned else { return }
                 if event.window !== self.content.view.window && event.window !== self.statusItem?.button?.window {
                     self.closePopup(restoringFocus: false)
                 }
