@@ -65,6 +65,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           MARKETING_VERSION="$version" scripts/make-dmg.sh
           app="build/Menu Bar Terminal.app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/MenuBarTerminal"
           /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Menu-Bar-Terminal-$version.zip"
           ls -l dist

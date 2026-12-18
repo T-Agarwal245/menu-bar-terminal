@@ -45,7 +45,7 @@ Requires Xcode with Swift 6.0 or newer. SwiftTerm is vendored in the repository;
 ```sh
 scripts/build-app.sh          # builds build/Menu Bar Terminal.app (release, ad hoc signed)
 open "build/Menu Bar Terminal.app"
-scripts/make-dmg.sh           # builds dist/Menu-Bar-Terminal-<version>.dmg
+scripts/make-dmg.sh           # builds dist/Menu-Bar-Terminal-<version>.dmg (Apple Silicon + Intel)
 ```
 
 Run only one copy at a time, so two copies don't compete for the global shortcut.

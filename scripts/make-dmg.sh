@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds the release app and packages it as a drag-to-Applications disk image in dist/.
+# Builds the universal release app and packages it as a drag-to-Applications disk image in dist/.
 set -euo pipefail
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
-app="$("$project_dir/scripts/build-app.sh" release | tail -1)"
+app="$(UNIVERSAL="${UNIVERSAL:-1}" "$project_dir/scripts/build-app.sh" release | tail -1)"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0.0.0)"
 mkdir -p dist
 staging="$(mktemp -d -t menu-bar-terminal-dmg)"

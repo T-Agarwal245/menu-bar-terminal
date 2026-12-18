@@ -8,13 +8,35 @@ if [[ "$configuration" != release && "$configuration" != debug ]]; then
     exit 2
 fi
 export CLANG_MODULE_CACHE_PATH="$project_dir/.build/module-cache"
-swift build --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" --product MenuBarTerminal
-binary_dir="$(swift build --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" --show-bin-path)"
+swift_build() {
+    swift build --disable-sandbox --cache-path "$project_dir/.build/cache" --config-path "$project_dir/.build/config" --security-path "$project_dir/.build/security" --manifest-cache local -debug-info-format none --configuration "$configuration" "$@"
+}
 bundle="$project_dir/build/Menu Bar Terminal.app"
 mkdir -p "$bundle/Contents/MacOS"
 mkdir -p "$bundle/Contents/Resources"
+# UNIVERSAL=1 builds Apple Silicon and Intel slices and joins them, so one
+# download runs on every supported Mac. make-dmg.sh and releases use it.
+if [[ "${UNIVERSAL:-0}" == 1 ]]; then
+    # Each slice is copied out at once: some SwiftPM versions put every
+    # architecture's build in the same products folder.
+    slice_dir="$project_dir/.build/universal-slices"
+    rm -rf "$slice_dir"
+    mkdir -p "$slice_dir"
+    slices=()
+    for arch in arm64 x86_64; do
+        swift_build --arch "$arch" --product MenuBarTerminal
+        arch_dir="$(swift_build --arch "$arch" --show-bin-path)"
+        cp "$arch_dir/MenuBarTerminal" "$slice_dir/MenuBarTerminal-$arch"
+        slices+=("$slice_dir/MenuBarTerminal-$arch")
+    done
+    binary_dir="$arch_dir"
+    lipo -create "${slices[@]}" -output "$bundle/Contents/MacOS/MenuBarTerminal"
+else
+    swift_build --product MenuBarTerminal
+    binary_dir="$(swift_build --show-bin-path)"
+    cp "$binary_dir/MenuBarTerminal" "$bundle/Contents/MacOS/MenuBarTerminal"
+fi
 cp -Rf "$binary_dir/SwiftTerm_SwiftTerm.bundle" "$bundle/Contents/Resources/"
-cp "$binary_dir/MenuBarTerminal" "$bundle/Contents/MacOS/MenuBarTerminal"
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
 
 # Sparkle ships as a prebuilt framework; it must sit in Contents/Frameworks.
