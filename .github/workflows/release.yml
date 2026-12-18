@@ -65,7 +65,9 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           MARKETING_VERSION="$version" scripts/make-dmg.sh
           app="build/Menu Bar Terminal.app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/MenuBarTerminal"
+          archs="$(lipo -archs "$app/Contents/MacOS/MenuBarTerminal")"
+          echo "Architectures: $archs"
+          if [[ " $archs " != *" arm64 "* || " $archs " != *" x86_64 "* ]]; then echo "::error::App is not universal (got: $archs)."; exit 1; fi
           /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Menu-Bar-Terminal-$version.zip"
           ls -l dist
