@@ -152,9 +152,10 @@ import TerminalCore
     public private(set) var failedDismissal: UUID?
     private var dismissalGeneration = UUID()
     public var statusText: String {
+        let waiting = session.isAwaitingInput ? "Waiting for your input" : nil
         let result = unreadResult.map { $0 == 0 ? "Completed, unread" : "Failed, unread" }
         let completed = session.activity == .idle ? session.lastCommand.map { $0.exitStatus == 0 ? "Completed successfully" : "Command failed" } : nil
-        return [result ?? completed ?? session.activityExplanation, keepIdle ? "Keep idle" : nil,
+        return [waiting ?? result ?? completed ?? session.activityExplanation, keepIdle ? "Keep idle" : nil,
                 session.currentDirectory.isEmpty ? nil : session.currentDirectory].compactMap { $0 }.joined(separator: " · ")
     }
     public func openTerminal() {
@@ -336,6 +337,7 @@ import TerminalCore
                 terminal.feed(buffer: bytes[...])
             }
         }
+        session.promptContext = { [weak self] in self?.promptContext() }
         session.onExit = { [weak self] _ in
             guard let self, !stopped, !savingTransition else { return }
             guard !isReplacing else { return }
@@ -361,6 +363,16 @@ import TerminalCore
             persistence?.checkpoint(id: logicalIdentity,
                 snapshot: .capture(terminalView, atIdlePrompt: true), record: record, directory: record.directory)
         }
+    }
+
+    private func promptContext() -> PromptContext? {
+        guard !terminal.isCurrentBufferAlternate else { return nil }
+        let row = terminal.renderedSnapshotCursorRow
+        func text(_ row: Int, upTo column: Int = -1) -> String {
+            guard row >= 0, let line = terminal.bufferLine(atRow: row) else { return "" }
+            return line.translateToString(trimRight: true, endCol: column).replacingOccurrences(of: "\0", with: " ")
+        }
+        return PromptContext(cursorLine: text(row, upTo: terminal.buffer.x), previousLine: text(row - 1))
     }
 
     private func makeTerminal() {

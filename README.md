@@ -6,7 +6,7 @@ A native macOS menu bar app that gives you a zsh terminal one keystroke away. Pr
 
 - **Always one shortcut away.** Opens from the menu bar icon or a global shortcut you can change. No Dock icon, no window to manage.
 - **Your real shell.** Runs `/bin/zsh -i` with your own `.zshenv`, `.zshrc`, aliases and prompt. Nothing in your configuration is changed.
-- **Keeps working while hidden.** Commands keep running when the popup is closed. The menu bar icon shows when work is running, finished, or failed.
+- **Keeps working while hidden.** Commands keep running when the popup is closed. The menu bar icon shows when work is running, waiting for your input, finished, or failed.
 - **Automatic history.** Every finished command saves the newest 2,000 rows of colored output, with its directory and exit status. Idle sessions are archived when you dismiss the popup.
 - **Search and reopen.** Search past output and commands, with typo and prefix matching. Reopen a session to pick up in the same directory with its output above a fresh prompt.
 - **Star, keep idle, export.** Star sessions to keep them forever (others expire after 7 days). Keep idle holds a shell open while hidden. Copy or export any session's output as text.

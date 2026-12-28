@@ -46,6 +46,16 @@ import PTYSupport
     public private(set) var isShutdownComplete = true
     private var stopCallbacks: [@MainActor () -> Void] = []
 
+    /// Rendered text around the cursor, or nil while a full-screen program owns the display.
+    public var promptContext: (() -> PromptContext?)?
+    /// The running command appears to be stopped at a question or password prompt.
+    public private(set) var isAwaitingInput = false
+    private var shownPrompt = ""
+    private var promptCheck: DispatchWorkItem?
+    private var lastOutput = DispatchTime.now()
+    private var printedSinceSubmit = false
+    private static let promptQuiet = 1.0
+
     public init() {}
 
     public func start(environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -161,6 +171,7 @@ import PTYSupport
 
     public func send(_ bytes: [UInt8], userInput: Bool = true) {
         guard master >= 0, !stopping else { return }
+        if userInput, !bytes.isEmpty { noteSubmission(bytes) }
         // Input can launch work before its structured start event reaches us.
         if userInput, !bytes.isEmpty {
             drainActivity()
@@ -207,13 +218,79 @@ import PTYSupport
         var drained = 0
         while drained < limit {
             let count = Darwin.read(master, &buffer, buffer.count)
-            if count > 0 { drained += count; deliverOutput(Data(buffer.prefix(count))); continue }
+            if count > 0 {
+                drained += count
+                if !printedSinceSubmit { printedSinceSubmit = buffer.prefix(count).contains { $0 > 32 } }
+                deliverOutput(Data(buffer.prefix(count)))
+                continue
+            }
             if count < 0 && errno == EINTR { continue }
             if count == 0 || (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
                 reader?.cancel()
             }
             break
         }
+        if drained > 0 { noteOutput() }
+    }
+
+    // Waiting for input has no kernel notification. Output that ends in prompt-like
+    // text arms one deadline; ordinary output, silent commands and idle shells never
+    // schedule a wakeup.
+    private func noteOutput() {
+        guard printedSinceSubmit, !stopping else { return }
+        lastOutput = .now()
+        if isAwaitingInput && !promptStillShown() { setAwaitingInput(false) }
+        if !isAwaitingInput && promptCheck == nil && mayShowPrompt() { schedulePromptCheck(at: lastOutput + Self.promptQuiet) }
+    }
+
+    private func schedulePromptCheck(at time: DispatchTime) {
+        let check = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            promptCheck = nil
+            // Metadata for the command may still be queued behind its first output.
+            drainActivity()
+            guard activity == .running, currentCommand != nil, !isAwaitingInput else { return }
+            let due = lastOutput + Self.promptQuiet
+            if due > .now() {
+                if mayShowPrompt() { schedulePromptCheck(at: due) }
+                return
+            }
+            guard let context = promptContext?(), let mode = inputMode(),
+                  let prompt = PromptDetector.prompt(in: context, mode: mode) else { return }
+            shownPrompt = prompt
+            setAwaitingInput(true)
+        }
+        promptCheck = check
+        DispatchQueue.main.asyncAfter(deadline: time, execute: check)
+    }
+
+    private func mayShowPrompt() -> Bool { promptContext?().map(PromptDetector.mayBePrompt) ?? false }
+
+    /// Typing part of an answer keeps the prompt; anything else printed ends it.
+    private func promptStillShown() -> Bool {
+        guard let context = promptContext?() else { return false }
+        return context.cursorLine.trimmingCharacters(in: .whitespaces).hasPrefix(shownPrompt) || context.previousLine == shownPrompt
+    }
+
+    /// A line-mode program resumes on Return; a single-key prompt resumes on any key.
+    private func noteSubmission(_ bytes: [UInt8]) {
+        guard inputMode() == .keys || bytes.contains(where: { $0 == 10 || $0 == 13 || $0 == 3 || $0 == 4 }) else { return }
+        printedSinceSubmit = false
+        promptCheck?.cancel(); promptCheck = nil
+        setAwaitingInput(false)
+    }
+
+    private func setAwaitingInput(_ value: Bool) {
+        guard isAwaitingInput != value else { return }
+        isAwaitingInput = value
+        onActivity?()
+    }
+
+    private func inputMode() -> PromptInputMode? {
+        var settings = termios()
+        guard master >= 0, tcgetattr(master, &settings) == 0 else { return nil }
+        if settings.c_lflag & tcflag_t(ICANON) == 0 { return .keys }
+        return settings.c_lflag & tcflag_t(ECHO) == 0 ? .hiddenLine : .line
     }
 
     // The private FIFO carries metadata; a matching in-stream marker orders
@@ -354,6 +431,7 @@ import PTYSupport
     }
 
     private func setActivity(_ value: ShellActivity, _ explanation: String) {
+        if value != .running || currentCommand == nil { isAwaitingInput = false }
         activity = value
         activityExplanation = explanation
         onActivity?()
@@ -532,6 +610,8 @@ import PTYSupport
 
     private func closeDescriptors() {
         finishDraft()
+        promptCheck?.cancel(); promptCheck = nil
+        isAwaitingInput = false; printedSinceSubmit = false
         if requests >= 0 { Darwin.close(requests); requests = -1 }
         startupDeadline?.cancel(); startupDeadline = nil
         jobMonitors.values.forEach { $0.cancel() }; jobMonitors.removeAll(); jobs.removeAll()

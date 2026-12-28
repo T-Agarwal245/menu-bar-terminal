@@ -83,8 +83,11 @@ import TerminalCore
         content.showActivity(terminal.statusText)
         // Plain icon by default. A tick or warning only for work that finished
         // while the popup was closed; colour shows running work and Keep idle.
+        // A question mark means the running command has stopped to ask something.
         let symbol: String, tint: NSColor?
-        if terminal.session.activity == .running {
+        if terminal.session.isAwaitingInput {
+            symbol = "questionmark.circle.fill"; tint = .systemOrange
+        } else if terminal.session.activity == .running {
             symbol = "terminal.fill"; tint = .controlAccentColor
         } else if let result = terminal.unreadResult {
             symbol = result == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
