@@ -1,6 +1,6 @@
 cask "menu-bar-terminal" do
-  version "0.2.2"
-  sha256 "aa9c0e31acb4d0b923e95ce5de3f0708d427cfe24e7f8a0e03c309e70fcf2254"
+  version "0.3.0"
+  sha256 "3ee5f3f8fd8973630f57215e47243ad35d13bab660d4137d33e94e954129a741"
 
   url "https://github.com/T-Agarwal245/menu-bar-terminal/releases/download/v#{version}/Menu-Bar-Terminal-#{version}.dmg"
   name "Menu Bar Terminal"
