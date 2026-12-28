@@ -2,6 +2,18 @@
 
 A native macOS menu bar app that gives you a zsh terminal one keystroke away. Press **Control–Option–Space**, run a command, click away. The shell keeps running while hidden, and finished sessions are saved to a searchable history.
 
+## Quick install
+
+Paste this into a terminal ([Homebrew](https://brew.sh) required):
+
+```sh
+brew tap T-Agarwal245/menu-bar-terminal https://github.com/T-Agarwal245/menu-bar-terminal && brew install --cask T-Agarwal245/menu-bar-terminal/menu-bar-terminal
+```
+
+The app is not notarized, so macOS blocks its first launch. Open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. On macOS 13 and 14 you can right-click the app and choose **Open** instead.
+
+To update later, run `brew update && brew upgrade`, or choose **Check for Updates…** in the app.
+
 ## Features
 
 - **Always one shortcut away.** Opens from the menu bar icon or a global shortcut you can change. No Dock icon, no window to manage.
@@ -12,21 +24,12 @@ A native macOS menu bar app that gives you a zsh terminal one keystroke away. Pr
 - **Star, keep idle, export.** Star sessions to keep them forever (others expire after 7 days). Keep idle holds a shell open while hidden. Copy or export any session's output as text.
 - **Light on resources.** Event-driven, no polling. Effectively zero CPU while idle, and retired sessions give their memory back.
 
-## Install
-
-With [Homebrew](https://brew.sh):
-
-```sh
-brew tap T-Agarwal245/menu-bar-terminal https://github.com/T-Agarwal245/menu-bar-terminal
-brew install --cask T-Agarwal245/menu-bar-terminal/menu-bar-terminal
-```
-
-Or by hand:
+## Install by hand
 
 1. Download `Menu-Bar-Terminal-<version>.dmg` from the [Releases](../../releases) page.
 2. Open it and drag **Menu Bar Terminal** into **Applications**.
 
-The app is not notarized, so macOS blocks its first launch. Open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. On macOS 13 and 14 you can right-click the app and choose **Open** instead.
+The first launch needs the same approval as above.
 
 Requires macOS 13 or newer.
 
