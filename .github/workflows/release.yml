@@ -2,6 +2,8 @@
 # with the Sparkle EdDSA key, and attaches the DMG, the update zip and
 # appcast.xml to that release. The app reads the appcast from
 # https://github.com/T-Agarwal245/menu-bar-terminal/releases/latest/download/appcast.xml
+# When the release is the latest one, it also commits the new version and checksum
+# to Casks/menu-bar-terminal.rb on the default branch.
 #
 # Needs, under Settings > Secrets and variables > Actions:
 #   secret   SPARKLE_PRIVATE_KEY  the private key exported by Sparkle's generate_keys -x
@@ -118,3 +120,24 @@ jobs:
             "dist/Menu-Bar-Terminal-$VERSION.dmg" \
             "dist/Menu-Bar-Terminal-$VERSION.zip" \
             dist/appcast.xml
+
+      - name: Update the Homebrew cask
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          latest="$(gh release view --repo "$REPO" --json tagName --jq .tagName)"
+          if [[ "$latest" != "$TAG" ]]; then echo "$TAG is not the latest release ($latest); leaving the cask alone."; exit 0; fi
+          # The DMG name and URL are built from "v" plus the version.
+          if [[ "$TAG" != "v$VERSION" ]]; then echo "::error::The cask needs a tag that starts with v, got '$TAG'."; exit 1; fi
+          sha="$(shasum -a 256 "dist/Menu-Bar-Terminal-$VERSION.dmg" | cut -d ' ' -f 1)"
+          git fetch --depth 1 origin "$BRANCH"
+          git checkout --force -B cask-update FETCH_HEAD
+          cask="Casks/menu-bar-terminal.rb"
+          sed -i '' -E "s/^  version \".*\"$/  version \"$VERSION\"/; s/^  sha256 \".*\"$/  sha256 \"$sha\"/" "$cask"
+          grep -qF "version \"$VERSION\"" "$cask"
+          grep -qF "sha256 \"$sha\"" "$cask"
+          if git diff --quiet -- "$cask"; then echo "The cask is already current."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Homebrew cask to $VERSION" -- "$cask"
+          git push origin "HEAD:$BRANCH"

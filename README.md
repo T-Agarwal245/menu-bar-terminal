@@ -14,9 +14,19 @@ A native macOS menu bar app that gives you a zsh terminal one keystroke away. Pr
 
 ## Install
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew tap T-Agarwal245/menu-bar-terminal https://github.com/T-Agarwal245/menu-bar-terminal
+brew install --cask T-Agarwal245/menu-bar-terminal/menu-bar-terminal
+```
+
+Or by hand:
+
 1. Download `Menu-Bar-Terminal-<version>.dmg` from the [Releases](../../releases) page.
 2. Open it and drag **Menu Bar Terminal** into **Applications**.
-3. The app is not notarized, so the first time, right-click it in Applications and choose **Open**, then **Open** again.
+
+The app is not notarized, so macOS blocks its first launch. Open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. On macOS 13 and 14 you can right-click the app and choose **Open** instead.
 
 Requires macOS 13 or newer.
 
@@ -55,7 +65,7 @@ Local builds have no update key, so **Check for Updates…** is hidden in them.
 
 ## Releasing
 
-Publishing a GitHub release whose tag looks like `v0.2.0` runs [.github/workflows/release.yml](.github/workflows/release.yml). It builds the app with that version, signs the update zip with the Sparkle key, and attaches `Menu-Bar-Terminal-<version>.dmg`, `Menu-Bar-Terminal-<version>.zip` and `appcast.xml` to the release. Installed copies find it through `releases/latest/download/appcast.xml`, so pre-releases are not offered as updates.
+Publishing a GitHub release whose tag looks like `v0.2.0` runs [.github/workflows/release.yml](.github/workflows/release.yml). It builds the app with that version, signs the update zip with the Sparkle key, and attaches `Menu-Bar-Terminal-<version>.dmg`, `Menu-Bar-Terminal-<version>.zip` and `appcast.xml` to the release. Installed copies find it through `releases/latest/download/appcast.xml`, so pre-releases are not offered as updates. For the latest release it also commits the new version and checksum to `Casks/menu-bar-terminal.rb` on `main`, so pull before your next push.
 
 One-time setup, on your Mac:
 
